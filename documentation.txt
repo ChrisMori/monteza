@@ -1,0 +1,21 @@
+Speedex Documentation
+=====================
+
+1. general-library Folder
+    1.1 server.js is the realtime server for the application.
+    1.2 database.php is the database connection for the application.
+
+2. include Folder
+    2.1 config.php is where the checking of the user, login and logout functions.
+    2.2 header.php is the header for the application
+    2.3 footer.php is the footer for the application
+    2.4 general-css.php is universal css of the project
+    2.5 general-js.php is universal js of the project
+    2.6 left-menu.php is the functions for the application
+    2.7 loading.php is the loading skeleton of the system
+    2.8 root-layout.php is the main structure or the main root layout of the system.
+
+3. .htaccess
+    3.1 added a configuration for the url of the system, it will remove the .php extension of the url.
+    3.2 added a configuration for the .env file to prevent access to the file, .env contains the database credentials, and important information of the system.
+

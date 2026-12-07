@@ -1,0 +1,18 @@
+Development Start:
+
+NOVEMBER 25, 2025
+    - Used the team's template to create a this system.
+    - Created a new repository on GitHub for collaboration of the developer.
+    - Created a database connection for the system.
+    - Added the css and javascript and this type of template that client provided is a bundle type
+        WHERE it contains all of the script in one file, and one css in one file.
+    - Extracted the templates into the system, with Darkmode and Lightmode functionality.
+    - Removed the redunduncy codes and other design of the template.
+    - Used and made own design for the system, like the header where it will be contain the user profile.
+
+=======================================================================================================================
+NOVEMBER 26, 2025
+
+    - Made a login for the system where it has a sessiontoken for the expiration of the login but we will asked the client first for the 
+      approval of the expiration of the login.
+    - 
