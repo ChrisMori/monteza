@@ -19,16 +19,13 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 f.fieldVariety,
                 f.cropStage,
                 f.datePlanted,
-                f.dateHarvested,
+                f.estimatedHarvestDate AS dateHarvested,
                 f.newPlant,
                 f.fieldStatus,
                 f.mapVertex,
                 d.farmManager,
                 d.soilType,
                 d.IrrigationStatus,
-                d.farmYield,
-                d.tonnageResult,
-                d.LKGResult,
                 d.farmLat,
                 d.farmLong,
                 d.farmAttachments,
@@ -61,11 +58,11 @@ foreach ($fieldRows as $fr) {
     } elseif ($st === 'completed' || $st === 'harvested') {
         $kpiCompletedCycles++;
     }
-    if ($fr['farmYield'] !== null && (float) $fr['farmYield'] > 0) {
+    if (!empty($fr['farmYield']) && (float) $fr['farmYield'] > 0) {
         $kpiYieldSum += (float) $fr['farmYield'];
         $kpiYieldCount++;
     }
-    if ($fr['LKGResult'] !== null && (float) $fr['LKGResult'] > 0) {
+    if (!empty($fr['LKGResult']) && (float) $fr['LKGResult'] > 0) {
         $kpiLkgSum += (float) $fr['LKGResult'];
         $kpiLkgCount++;
     }
@@ -778,8 +775,8 @@ $kpiAvgLkg   = $kpiLkgCount > 0 ? ($kpiLkgSum / $kpiLkgCount) : 0.0;
                             </td>
                             <td>
                                 <div class="cell-stack">
-                                    <span><?php echo $row['farmYield'] !== null ? number_format((float) $row['farmYield'], 2) . ' TC/ha' : '—'; ?></span>
-                                    <span class="cell-sub"><?php echo $row['LKGResult'] !== null ? number_format((float) $row['LKGResult'], 2) . ' LKG' : '—'; ?></span>
+                                    <span><?php echo !empty($row['farmYield']) ? number_format((float) $row['farmYield'], 2) . ' TC/ha' : '—'; ?></span>
+                                    <span class="cell-sub"><?php echo !empty($row['LKGResult']) ? number_format((float) $row['LKGResult'], 2) . ' LKG' : '—'; ?></span>
                                 </div>
                             </td>
                             <td>

@@ -75,11 +75,11 @@
 .kpi-sub {
     font-size: 12px;
     font-weight: 500;
-    color: var(--theme-gray-text);
+    color: rgba(255, 255, 255, 0.88);
 }
 
 .kpi-sub.kpi-trend-up {
-    color: var(--color-success);
+    color: #FFFFFF;
     font-weight: 600;
 }
 
@@ -87,8 +87,8 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.45);
-    color: currentColor;
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -475,3 +475,361 @@ textarea::placeholder,
 }
 
 
+/* Universal Bootstrap Modal / Offcanvas Close Button (Light & Dark Mode) */
+.btn-close {
+    opacity: 0.7;
+    transition: opacity 0.15s ease;
+}
+
+.btn-close:hover {
+    opacity: 1;
+}
+
+[data-theme="dark"] .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+/* Universal Date/Time Input Calendar Icon (Light & Dark Mode) */
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="month"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+}
+
+/* Universal Flatpickr Calendar Theme (Light & Dark Mode) */
+.flatpickr-calendar {
+    background: var(--theme-white) !important;
+    border: 1px solid var(--theme-gray-border) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16) !important;
+    color: var(--theme-black) !important;
+    font-family: inherit !important;
+}
+
+.flatpickr-months .flatpickr-month,
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-current-month input.cur-year {
+    background: transparent !important;
+    color: var(--theme-black) !important;
+    font-weight: 600 !important;
+}
+
+.flatpickr-months .flatpickr-prev-month svg,
+.flatpickr-months .flatpickr-next-month svg {
+    fill: var(--theme-black) !important;
+}
+
+.flatpickr-weekdays,
+span.flatpickr-weekday {
+    background: transparent !important;
+    color: var(--theme-gray-text) !important;
+    font-weight: 600 !important;
+}
+
+.flatpickr-day {
+    color: var(--theme-black) !important;
+    border-radius: 8px !important;
+}
+
+.flatpickr-day:hover,
+.flatpickr-day:focus {
+    background: var(--theme-gray-bg) !important;
+    border-color: var(--theme-gray-border) !important;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+    background: var(--theme-green) !important;
+    border-color: var(--theme-green) !important;
+    color: #FFFFFF !important;
+}
+
+.flatpickr-day.today {
+    border-color: var(--theme-green) !important;
+}
+
+.flatpickr-day.flatpickr-disabled,
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay {
+    color: var(--theme-gray-text) !important;
+    opacity: 0.45 !important;
+}
+
+/* Universal Date Input Right-Side Calendar Icon */
+.date-picker-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.date-picker-wrap input.has-date-icon {
+    padding-right: 34px !important;
+}
+
+.date-picker-icon {
+    position: absolute;
+    right: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    color: var(--theme-gray-text);
+    cursor: pointer;
+    z-index: 2;
+    transition: color 0.15s ease;
+}
+
+.date-picker-icon:hover {
+    color: var(--theme-green);
+}
+
+/* Universal Crop Year Picker (Light & Dark Mode, Floating Above Modals) */
+.cy-picker-popover {
+    display: none;
+    position: fixed;
+    width: 248px;
+    background-color: var(--theme-white);
+    border: 1px solid var(--theme-gray-border);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+    padding: 10px;
+    z-index: 2050;
+}
+
+.cy-picker-popover.open {
+    display: block;
+}
+
+.cy-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.cy-picker-nav {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid var(--theme-gray-border);
+    background-color: var(--theme-gray-bg);
+    color: var(--theme-black);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.cy-picker-nav:hover {
+    border-color: var(--theme-green);
+    color: var(--theme-green);
+}
+
+.cy-picker-range {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--theme-black);
+}
+
+.cy-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.cy-year-btn {
+    padding: 6px 4px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--theme-black);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.12s ease;
+}
+
+.cy-year-btn:hover {
+    background-color: var(--theme-gray-bg);
+    border-color: var(--theme-gray-border);
+}
+
+.cy-year-btn.active {
+    background-color: var(--theme-green);
+    color: #FFFFFF;
+}
+
+.cy-year-btn.paired {
+    background-color: var(--color-success-soft, rgba(60, 134, 90, 0.16));
+    color: var(--theme-green);
+    border-color: var(--theme-green);
+}
+
+/* Universal Placeholder Color (Matches Select2 across Inputs, Dates & Textareas) */
+input::placeholder,
+textarea::placeholder,
+.form-control::placeholder {
+    color: var(--theme-gray-text) !important;
+    opacity: 1 !important;
+}
+
+input::-webkit-input-placeholder,
+textarea::-webkit-input-placeholder,
+.form-control::-webkit-input-placeholder {
+    color: var(--theme-gray-text) !important;
+    opacity: 1 !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__placeholder,
+.select2-container--default .select2-selection--multiple .select2-search__field::placeholder {
+    color: var(--theme-gray-text) !important;
+    opacity: 1 !important;
+}
+
+/* Universal Select2 Font Size (Matches 12.5px Input Text) */
+.select2-container--default .select2-selection--single .select2-selection__rendered,
+.select2-container--default .select2-selection--single .select2-selection__placeholder,
+.select2-container--default .select2-selection--multiple .select2-selection__rendered,
+.select2-container--default .select2-search--dropdown .select2-search__field,
+.select2-container--default .select2-results__option {
+    font-size: 12.5px !important;
+}
+
+/* Universal Select2 Clear (x) Button Alignment & Theme Color */
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    padding-right: 46px !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__clear {
+    position: absolute !important;
+    right: 28px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    float: none !important;
+    margin: 0 !important;
+    padding: 0 4px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: auto !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+    color: var(--theme-black) !important;
+    opacity: 0.7;
+    transition: opacity 0.15s ease;
+    z-index: 2;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__clear:hover {
+    opacity: 1;
+}
+
+/* Universal Select2 "Others" Option */
+.s2-others-opt {
+    display: block;
+    font-weight: 700;
+    color: var(--theme-green);
+    border-bottom: 1px solid var(--theme-gray-border);
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+}
+
+.select2-results__option--highlighted .s2-others-opt {
+    color: #FFFFFF !important;
+    border-bottom-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Universal Unified Input, Select & Select2 Height (38px) */
+input.form-control:not([type="checkbox"]):not([type="radio"]):not(.so-search-input),
+select.form-select,
+.input-group-text,
+.select2-container--default .select2-selection--single {
+    height: 38px !important;
+    min-height: 38px !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 36px !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 36px !important;
+}
+
+/* Universal Select2 with Custom "Others" Input + Animated Back Icon Button */
+.s2-other-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    animation: s2OtherFadeIn 0.2s ease forwards;
+}
+
+.s2-other-input-row.d-none {
+    display: none !important;
+}
+
+.s2-other-back-btn {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid var(--theme-gray-border);
+    background-color: var(--theme-gray-bg);
+    color: var(--theme-black);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    animation: s2BackSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.s2-other-back-btn:hover {
+    border-color: var(--theme-green);
+    background-color: var(--theme-green);
+    color: #FFFFFF;
+}
+
+@keyframes s2OtherFadeIn {
+    from { opacity: 0; transform: translateY(-2px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes s2BackSlideIn {
+    from { opacity: 0; transform: translateX(8px) scale(0.88); }
+    to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* Universal Form Control & Select Theme (Matches Add Field across All Modals & Drawers) */
+.form-control,
+.form-select {
+    background-color: var(--theme-white) !important;
+    color: var(--theme-black) !important;
+    border: 1px solid var(--theme-gray-border) !important;
+    border-radius: 10px !important;
+    font-size: 12.5px !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--theme-white) !important;
+    color: var(--theme-black) !important;
+    border-color: var(--theme-green) !important;
+    box-shadow: 0 0 0 0.15rem rgba(60, 134, 90, 0.18) !important;
+}
+
+.form-label {
+    color: var(--theme-black);
+}
+
+.modal .form-label,
+.offcanvas .form-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}

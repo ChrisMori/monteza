@@ -19,15 +19,13 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 f.fieldVariety,
                 f.cropStage,
                 f.datePlanted,
-                f.dateHarvested,
+                f.estimatedHarvestDate AS dateHarvested,
                 f.newPlant,
                 f.fieldStatus,
                 f.mapVertex,
                 d.farmManager,
                 d.soilType,
                 d.IrrigationStatus,
-                d.farmYield,
-                d.LKGResult,
                 d.farmLat,
                 d.farmLong,
                 d.farmAttachments
@@ -52,8 +50,9 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
 <style>
     .map-page-shell {
-        height: calc(100vh - 48px);
-        min-height: 540px;
+        height: calc(100vh - 109px);
+        min-height: 460px;
+        overflow: hidden;
     }
 
     .map-canvas-wrap {
@@ -945,12 +944,14 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         const map = L.map('farmMainMap', { zoomControl: false }).setView([10.6765, 122.9509], 11);
 
         const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
+            maxNativeZoom: 19,
+            maxZoom: 20,
             attribution: '&copy; OpenStreetMap contributors'
         });
 
         const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            maxZoom: 19,
+            maxNativeZoom: 17,
+            maxZoom: 20,
             attribution: '&copy; Esri World Imagery'
         });
 

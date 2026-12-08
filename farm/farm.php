@@ -1,6 +1,7 @@
 <?php
 $dashFields = [];
 $dashFarmNames = [];
+$dashCropYears = [];
 $totalArea = 0.0;
 $activeArea = 0.0;
 $activeCount = 0;
@@ -17,12 +18,12 @@ $otherStageArea = 0.0;
 
 if (isset($conn) && isset($_SESSION['user_id'])) {
     try {
-        $stmtU = $conn->prepare("SELECT clientId FROM tblUser WHERE userId = :uid LIMIT 1");
+        $stmtU = $conn->prepare('SELECT clientId FROM tblUser WHERE userId = :uid LIMIT 1');
         $stmtU->execute([':uid' => (int) $_SESSION['user_id']]);
         $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
         $dashClientId = isset($uRow['clientId']) && $uRow['clientId'] !== null ? (int) $uRow['clientId'] : 0;
 
-        $stmtDash = $conn->prepare("
+        $stmtDash = $conn->prepare('
             SELECT
                 f.farmId,
                 f.farmName,
@@ -34,15 +35,13 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 f.newPlant,
                 f.fieldStatus,
                 f.mapVertex,
-                d.farmYield,
-                d.LKGResult,
                 d.farmLat,
                 d.farmLong
             FROM tblFarm f
             LEFT JOIN tblFarmDetails d ON d.farmId = f.farmId
             WHERE f.clientId = :clientId AND f.isDeleted = 0
             ORDER BY f.farmId DESC
-        ");
+        ');
         $stmtDash->execute([':clientId' => $dashClientId]);
         $dashFields = $stmtDash->fetchAll(PDO::FETCH_ASSOC);
 
@@ -66,16 +65,20 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 $ratoonCount++;
             }
 
-            if ($df['farmYield'] !== null && (float) $df['farmYield'] > 0) {
+            if (!empty($df['farmYield']) && (float) $df['farmYield'] > 0) {
                 $yieldSum += (float) $df['farmYield'];
                 $yieldCount++;
             }
-            if ($df['LKGResult'] !== null && (float) $df['LKGResult'] > 0) {
+            if (!empty($df['LKGResult']) && (float) $df['LKGResult'] > 0) {
                 $lkgSum += (float) $df['LKGResult'];
                 $lkgCount++;
             }
 
             $stageObj = $df['cropStage'] ? json_decode($df['cropStage'], true) : [];
+            $cyVal = trim($stageObj['cropYear'] ?? '');
+            if ($cyVal !== '' && !in_array($cyVal, $dashCropYears, true)) {
+                $dashCropYears[] = $cyVal;
+            }
             $stageLower = strtolower($stageObj['stage'] ?? '');
             if (strpos($stageLower, 'harvest') !== false || (int) ($df['newPlant'] ?? 1) === 0) {
                 $harvestedArea += $area;
@@ -85,17 +88,18 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 $otherStageArea += $area;
             }
         }
+        rsort($dashCropYears);
     } catch (PDOException $e) {
         $dashFields = [];
     }
 }
 
 $avgYield = $yieldCount > 0 ? ($yieldSum / $yieldCount) : 0.0;
-$avgLkg   = $lkgCount > 0 ? ($lkgSum / $lkgCount) : 0.0;
+$avgLkg = $lkgCount > 0 ? ($lkgSum / $lkgCount) : 0.0;
 
-$pctGrowing   = $totalArea > 0 ? round(($growingArea / $totalArea) * 100) : 0;
+$pctGrowing = $totalArea > 0 ? round(($growingArea / $totalArea) * 100) : 0;
 $pctHarvested = $totalArea > 0 ? round(($harvestedArea / $totalArea) * 100) : 0;
-$pctOther     = $totalArea > 0 ? max(0, 100 - $pctGrowing - $pctHarvested) : 0;
+$pctOther = $totalArea > 0 ? max(0, 100 - $pctGrowing - $pctHarvested) : 0;
 
 $quickField = !empty($dashFields) ? $dashFields[0] : null;
 $quickStageObj = ($quickField && !empty($quickField['cropStage'])) ? json_decode($quickField['cropStage'], true) : [];
@@ -417,13 +421,14 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
     </div>
 
     <div class="farm-dash-actions">
-        <select class="farm-dash-select" aria-label="Crop Year">
-            <option value="2026-2027" selected>Crop Year: 2026-2027</option>
-            <option value="2025-2026">Crop Year: 2025-2026</option>
-            <option value="2024-2025">Crop Year: 2024-2025</option>
+        <select class="farm-dash-select" id="dashFilterCropYear" aria-label="Crop Year" style="min-width: 170px;">
+            <option value="all" selected>All Crop Years</option>
+            <?php foreach ($dashCropYears as $cy): ?>
+                <option value="<?php echo htmlspecialchars($cy); ?>">Crop Year: <?php echo htmlspecialchars($cy); ?></option>
+            <?php endforeach; ?>
         </select>
 
-        <select class="farm-dash-select" id="dashFilterFarm" aria-label="Farm Name">
+        <select class="farm-dash-select" id="dashFilterFarm" aria-label="Farm Name" style="min-width: 220px; max-width: 280px;">
             <option value="all" selected>All Farms</option>
             <?php foreach ($dashFarmNames as $fn): ?>
                 <option value="<?php echo htmlspecialchars($fn); ?>"><?php echo htmlspecialchars($fn); ?></option>
@@ -531,9 +536,11 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($dashFields as $df):
+                        <?php
+                        foreach ($dashFields as $df):
                             $stObj = $df['cropStage'] ? json_decode($df['cropStage'], true) : [];
                             $stLabel = !empty($stObj['stage']) ? $stObj['stage'] : 'Growing';
+                            $cyRowVal = trim($stObj['cropYear'] ?? '');
                             $stVal = $df['fieldStatus'] ?: 'Active';
                             $stCls = (strtolower($stVal) === 'completed' || strtolower($stVal) === 'harvested') ? 'status-completed' : 'status-active';
                             $areaFmt = $df['fieldArea'] !== null ? number_format((float) $df['fieldArea'], 1) . ' ha' : '—';
@@ -546,19 +553,23 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
                             $locRaw = trim($df['fieldLocation'] ?? '');
                             $locHtml = '—';
                             if ($locRaw !== '') {
-                                $locParts = array_map('trim', explode(',', $locRaw));
+                                $locParts = array_values(array_filter(array_map('trim', explode(',', $locRaw))));
+                                if (count($locParts) >= 4) {
+                                    array_pop($locParts);  // remove Region
+                                }
                                 if (count($locParts) >= 3) {
                                     $l1 = implode(', ', array_slice($locParts, 0, 2));
                                     $l2 = implode(', ', array_slice($locParts, 2));
                                     $locHtml = '<div class="dash-cell-stack"><span>' . htmlspecialchars($l1) . '</span><span class="dash-cell-sub">' . htmlspecialchars($l2) . '</span></div>';
                                 } else {
-                                    $locHtml = htmlspecialchars($locRaw);
+                                    $locHtml = htmlspecialchars(implode(', ', $locParts));
                                 }
                             }
-                        ?>
+                            ?>
                             <tr class="dash-field-row"
                                 style="cursor: pointer;"
                                 data-farm="<?php echo htmlspecialchars($df['farmName'] ?? ''); ?>"
+                                data-cropyear="<?php echo htmlspecialchars($cyRowVal); ?>"
                                 data-search="<?php echo htmlspecialchars(strtolower(($df['fieldNum'] ?? '') . ' ' . ($df['farmName'] ?? '') . ' ' . ($df['fieldLocation'] ?? '') . ' ' . ($df['fieldVariety'] ?? ''))); ?>"
                                 data-block="<?php echo htmlspecialchars(($df['fieldNum'] ? 'Field ' . $df['fieldNum'] : 'Field') . ' (' . $areaFmt . ')'); ?>"
                                 data-variety="<?php echo htmlspecialchars(($df['fieldVariety'] ?: '—') . ' • ' . $stLabel); ?>"
@@ -646,25 +657,30 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
 
 <script>
     (function () {
-        const searchInput = document.getElementById('dashSearchInput');
-        const farmSelect  = document.getElementById('dashFilterFarm');
-        const rows        = document.querySelectorAll('.dash-field-row');
+        const searchInput   = document.getElementById('dashSearchInput');
+        const farmSelect    = document.getElementById('dashFilterFarm');
+        const cropYrSelect  = document.getElementById('dashFilterCropYear');
+        const rows          = document.querySelectorAll('.dash-field-row');
 
         function filterDashTable() {
-            const q = (searchInput ? searchInput.value.trim().toLowerCase() : '');
+            const q    = (searchInput ? searchInput.value.trim().toLowerCase() : '');
             const farm = (farmSelect ? farmSelect.value : 'all');
+            const cy   = (cropYrSelect ? cropYrSelect.value : 'all');
 
             rows.forEach(function (tr) {
-                const hay = tr.getAttribute('data-search') || '';
+                const hay     = tr.getAttribute('data-search') || '';
                 const rowFarm = tr.getAttribute('data-farm') || '';
+                const rowCy   = tr.getAttribute('data-cropyear') || '';
                 const matchSearch = !q || hay.includes(q);
-                const matchFarm = (farm === 'all') || (rowFarm === farm);
-                tr.style.display = (matchSearch && matchFarm) ? '' : 'none';
+                const matchFarm   = (farm === 'all') || (rowFarm === farm);
+                const matchCy     = (cy === 'all') || (rowCy === cy);
+                tr.style.display  = (matchSearch && matchFarm && matchCy) ? '' : 'none';
             });
         }
 
         if (searchInput) searchInput.addEventListener('input', filterDashTable);
         if (farmSelect) farmSelect.addEventListener('change', filterDashTable);
+        if (cropYrSelect) cropYrSelect.addEventListener('change', filterDashTable);
 
         rows.forEach(function (tr) {
             tr.addEventListener('click', function () {
@@ -709,7 +725,8 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
                 }).setView(initCenter, 15);
 
                 const tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                    maxZoom: 19
+                    maxNativeZoom: 17,
+                    maxZoom: 20
                 }).addTo(miniMap);
 
                 if (hasPolygon) {

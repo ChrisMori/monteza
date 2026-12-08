@@ -234,7 +234,7 @@
 </style>
 
 <!-- View Field Full Details Modal -->
-<div class="modal fade" id="viewFieldModal" tabindex="-1" aria-labelledby="viewFieldModalLabel" aria-hidden="true">
+<div class="modal fade" id="viewFieldModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="viewFieldModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -388,10 +388,10 @@
                 </div>
             </div>
 
-            <div class="modal-footer">
+            <div class="modal-footer justify-content-between">
                 <button type="button" class="btn btn-cancel" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-success" id="vfEditBtn">
-                    <i class="ph ph-pencil-simple"></i> Edit Field
+                <button type="button" class="btn btn-success" id="vfEditBtn" title="Edit Field" aria-label="Edit Field" style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;">
+                    <i class="ph ph-pencil-simple" style="font-size: 16px;"></i>
                 </button>
             </div>
         </div>

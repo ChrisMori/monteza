@@ -1,9 +1,12 @@
 <?php
 $farmModalEmployees = [];
 $farmModalCropTypes = [];
+$farmModalVarieties = [];
+$farmModalSoilTypes = [];
+$farmModalIrrigations = [];
 if (isset($conn) && isset($_SESSION['user_id'])) {
     try {
-        $stmtU = $conn->prepare("SELECT clientId FROM tblUser WHERE userId = :uid LIMIT 1");
+        $stmtU = $conn->prepare('SELECT clientId FROM tblUser WHERE userId = :uid LIMIT 1');
         $stmtU->execute([':uid' => (int) $_SESSION['user_id']]);
         $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
         $modalClientId = isset($uRow['clientId']) && $uRow['clientId'] !== null ? (int) $uRow['clientId'] : 0;
@@ -20,14 +23,53 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         $stmtEmpList->execute([':clientId' => $modalClientId]);
         $farmModalEmployees = $stmtEmpList->fetchAll(PDO::FETCH_ASSOC);
 
-        $stmtCropTypes = $conn->prepare("
+        $stmtCropTypes = $conn->prepare('
             SELECT cropTypeId, cropTypeName
             FROM tblCropType
             WHERE (isDefault = 1 OR clientId = :clientId) AND isDeleted = 0
             ORDER BY cropTypeId ASC
-        ");
+        ');
         $stmtCropTypes->execute([':clientId' => $modalClientId]);
         $farmModalCropTypes = $stmtCropTypes->fetchAll(PDO::FETCH_ASSOC);
+
+        try {
+            $stmtVar = $conn->prepare('
+                SELECT varietyId, varietyName
+                FROM tblVariety
+                WHERE (isDefault = 1 OR clientId = :clientId) AND isDeleted = 0
+                ORDER BY varietyName ASC
+            ');
+            $stmtVar->execute([':clientId' => $modalClientId]);
+            $farmModalVarieties = $stmtVar->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $farmModalVarieties = [];
+        }
+
+        try {
+            $stmtSoil = $conn->prepare('
+                SELECT soilTypeId, soilTypeName
+                FROM tblSoilType
+                WHERE (isDefault = 1 OR clientId = :clientId) AND isDeleted = 0
+                ORDER BY soilTypeName ASC
+            ');
+            $stmtSoil->execute([':clientId' => $modalClientId]);
+            $farmModalSoilTypes = $stmtSoil->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $farmModalSoilTypes = [];
+        }
+
+        try {
+            $stmtIrr = $conn->prepare('
+                SELECT irrigationId, irrigationName
+                FROM tblIrrigation
+                WHERE (isDefault = 1 OR clientId = :clientId) AND isDeleted = 0
+                ORDER BY irrigationName ASC
+            ');
+            $stmtIrr->execute([':clientId' => $modalClientId]);
+            $farmModalIrrigations = $stmtIrr->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $farmModalIrrigations = [];
+        }
     } catch (PDOException $e) {
         $farmModalEmployees = [];
         $farmModalCropTypes = [];
@@ -422,7 +464,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         color: #FFFFFF;
     }
 </style>
-<div class="modal fade" id="addFieldModal" tabindex="-1" aria-labelledby="addFieldModalLabel" aria-hidden="true">
+<div class="modal fade" id="addFieldModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="addFieldModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header py-2 px-3">
@@ -490,18 +532,22 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
                             <div class="col-md-6">
                                 <label class="form-label" for="fieldVariety">Variety</label>
-                                <select class="form-select" id="fieldVariety" name="fieldVariety">
+                                <select class="form-select js-select2-others" id="fieldVariety" name="fieldVariety" data-other-name="customVariety" data-other-placeholder="Enter custom variety">
                                     <option value="" selected>Select variety</option>
-                                    <option value="VMC 86-550">VMC 86-550</option>
-                                    <option value="PSR 2009-1">PSR 2009-1</option>
-                                    <option value="VMC 00-344">VMC 00-344</option>
-                                    <option value="Phil 8013">Phil 8013</option>
+                                    <?php
+                                    $varList = !empty($farmModalVarieties)
+                                        ? array_column($farmModalVarieties, 'varietyName')
+                                        : ['Phil 8013', 'Phil 99-1793', 'VMC 84-524', 'VMC 86-550', 'VMC 00-344', 'PSR 2009-1'];
+                                    foreach ($varList as $vName):
+                                        ?>
+                                        <option value="<?php echo htmlspecialchars($vName); ?>"><?php echo htmlspecialchars($vName); ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label" for="cropTypeId">Crop Type</label>
-                                <select class="form-select" id="cropTypeId" name="cropTypeId">
+                                <select class="form-select js-select2-others" id="cropTypeId" name="cropTypeId" data-other-name="customCropType" data-other-placeholder="Enter custom crop type">
                                     <option value="" selected>Select crop type</option>
                                     <?php foreach ($farmModalCropTypes as $ct): ?>
                                         <option value="<?php echo (int) $ct['cropTypeId']; ?>"><?php echo htmlspecialchars($ct['cropTypeName']); ?></option>
@@ -511,7 +557,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
                             <div class="col-md-6">
                                 <label class="form-label" for="cropStage">Crop Stage</label>
-                                <select class="form-select" id="cropStage" name="cropStage">
+                                <select class="form-select js-select2-others" id="cropStage" name="cropStage" data-other-name="customCropStage" data-other-placeholder="Enter custom crop stage">
                                     <option value="" selected>Select crop stage</option>
                                     <option value="Germination">Germination</option>
                                     <option value="Tillering">Tillering</option>
@@ -522,8 +568,20 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                             </div>
 
                             <div class="col-md-6">
+                                <label class="form-label" for="ratoonType">Ratoon</label>
+                                <select class="form-select js-select2-others" id="ratoonType" name="ratoonType" data-other-name="customRatoon" data-other-placeholder="Enter ratoon number">
+                                    <option value="" selected>Select ratoon</option>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
                                 <label class="form-label" for="cropYear">Crop Year</label>
-                                <input type="date" class="form-control" id="cropYear" name="cropYear">
+                                <input type="text" class="form-control js-crop-year-picker" id="cropYear" name="cropYear" placeholder="Select crop year" readonly>
                             </div>
 
                             <div class="col-md-6">
@@ -532,11 +590,11 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label" for="dateHarvested">Date Harvested</label>
+                                <label class="form-label" for="dateHarvested">Estimated Harvest Date</label>
                                 <input type="date" class="form-control" id="dateHarvested" name="dateHarvested">
                             </div>
 
-                            <div class="col-12 mt-1">
+                            <div class="col-md-6">
                                 <label class="form-label">New Plant</label>
                                 <div>
                                     <div class="new-plant-toggle">
@@ -551,11 +609,11 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                         </div>
                     </div>
 
-                    <!-- Step 2: Technical & Yield Fields -->
+                    <!-- Step 2: Technical Fields -->
                     <div class="wizard-pane" data-step="2">
-                        <div class="modal-col-title">Step 2: Technical &amp; Yield Fields</div>
+                        <div class="modal-col-title">Step 2: Technical Fields</div>
                         <div class="row g-2">
-                            <div class="col-md-6">
+                            <div class="col-12">
                                 <label class="form-label" for="farmManager">Farm Manager</label>
                                 <select class="form-select" id="farmManager" name="farmManager">
                                     <option value=""></option>
@@ -566,13 +624,14 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                                         $groupedManagers[$dept][] = $emp;
                                     }
                                     foreach ($groupedManagers as $deptName => $emps):
-                                    ?>
+                                        ?>
                                         <optgroup label="<?php echo htmlspecialchars($deptName); ?>">
-                                            <?php foreach ($emps as $emp):
+                                            <?php
+                                            foreach ($emps as $emp):
                                                 $empFull = trim($emp['firstName'] . ' ' . $emp['lastName']);
                                                 $empDisplay = $emp['lastName'] . ', ' . $emp['firstName'];
                                                 $empInitials = strtoupper(substr($emp['firstName'] ?? '', 0, 1) . substr($emp['lastName'] ?? '', 0, 1)) ?: 'EM';
-                                            ?>
+                                                ?>
                                                 <option
                                                     value="<?php echo htmlspecialchars($empFull); ?>"
                                                     data-name="<?php echo htmlspecialchars($empDisplay); ?>"
@@ -589,40 +648,32 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
                             <div class="col-md-6">
                                 <label class="form-label" for="soilType">Soil Type</label>
-                                <select class="form-select" id="soilType" name="soilType">
+                                <select class="form-select js-select2-others" id="soilType" name="soilType" data-other-name="customSoilType" data-other-placeholder="Enter custom soil type">
                                     <option value="" selected>Select soil type</option>
-                                    <option value="Clay Loam">Clay Loam</option>
-                                    <option value="Loam">Loam</option>
-                                    <option value="Clay">Clay</option>
-                                    <option value="Sandy Loam">Sandy Loam</option>
+                                    <?php
+                                    $soilList = !empty($farmModalSoilTypes)
+                                        ? array_column($farmModalSoilTypes, 'soilTypeName')
+                                        : ['Clay Loam', 'Loam', 'Clay', 'Sandy Loam', 'Silt Loam', 'Sandy Clay Loam'];
+                                    foreach ($soilList as $sName):
+                                        ?>
+                                        <option value="<?php echo htmlspecialchars($sName); ?>"><?php echo htmlspecialchars($sName); ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label" for="irrigationStatus">Irrigation Status</label>
-                                <select class="form-select" id="irrigationStatus" name="IrrigationStatus">
+                                <select class="form-select js-select2-others" id="irrigationStatus" name="IrrigationStatus" data-other-name="customIrrigationStatus" data-other-placeholder="Enter custom irrigation">
                                     <option value="" selected>Select irrigation</option>
-                                    <option value="Irrigated">Irrigated</option>
-                                    <option value="Rainfed">Rainfed</option>
-                                    <option value="Drip">Drip</option>
-                                    <option value="Sprinkler">Sprinkler</option>
-                                    <option value="None">None</option>
+                                    <?php
+                                    $irrList = !empty($farmModalIrrigations)
+                                        ? array_column($farmModalIrrigations, 'irrigationName')
+                                        : ['Irrigated', 'Rainfed', 'Drip', 'Sprinkler', 'Furrow', 'None'];
+                                    foreach ($irrList as $iName):
+                                        ?>
+                                        <option value="<?php echo htmlspecialchars($iName); ?>"><?php echo htmlspecialchars($iName); ?></option>
+                                    <?php endforeach; ?>
                                 </select>
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label" for="farmYield">Yield (tons / Ha)</label>
-                                <input type="number" step="0.01" class="form-control" id="farmYield" name="farmYield" placeholder="Enter yield">
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label" for="tonnageResult">Tonnage Result</label>
-                                <input type="number" step="0.01" class="form-control" id="tonnageResult" name="tonnageResult" placeholder="Enter tonnage result">
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label" for="lkgResult">LKG Result <span class="text-muted fw-normal">(LKG/TC)</span></label>
-                                <input type="number" step="0.01" class="form-control" id="lkgResult" name="LKGResult" placeholder="Enter LKG result">
                             </div>
                         </div>
                     </div>
@@ -1081,6 +1132,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                     { id: '#fieldVariety',     placeholder: 'Select variety' },
                     { id: '#cropTypeId',       placeholder: 'Select crop type' },
                     { id: '#cropStage',        placeholder: 'Select crop stage' },
+                    { id: '#ratoonType',       placeholder: 'Select ratoon' },
                     { id: '#fieldStatus',      placeholder: 'Select status' },
                     { id: '#soilType',         placeholder: 'Select soil type' },
                     { id: '#irrigationStatus', placeholder: 'Select irrigation' }
@@ -1089,6 +1141,13 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 simpleSelects.forEach(function (cfg) {
                     const $sel = $(cfg.id);
                     if (!$sel.length) return;
+                    if ($sel.hasClass('js-select2-others') && typeof window.initSelect2Others === 'function') {
+                        window.initSelect2Others($sel, {
+                            dropdownParent: $('#addFieldModal'),
+                            placeholder: cfg.placeholder
+                        });
+                        return;
+                    }
                     if ($sel.hasClass('select2-hidden-accessible')) {
                         $sel.select2('destroy');
                     }
@@ -1115,8 +1174,14 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             renderPreviews();
             coordsBadge.classList.add('d-none');
             if (window.jQuery && $.fn && $.fn.select2) {
-                $('#fieldStatus, #fieldVariety, #cropTypeId, #cropStage, #farmManager, #soilType, #irrigationStatus').val('').trigger('change');
+                $('#fieldStatus, #fieldVariety, #cropTypeId, #cropStage, #ratoonType, #farmManager, #soilType, #irrigationStatus').val('').trigger('change');
             }
+            if (typeof window.setCropYearValue === 'function') window.setCropYearValue('#cropYear', '');
+            if (typeof window.setDatePickerValue === 'function') {
+                window.setDatePickerValue('#datePlanted', '');
+                window.setDatePickerValue('#dateHarvested', '');
+            }
+            if (typeof window.resetSelect2Others === 'function') window.resetSelect2Others(modalEl);
         });
 
         // Open modal in Edit mode pre-filled with saved tblFarm + tblFarmDetails data
@@ -1133,12 +1198,17 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             document.getElementById('fieldNum').value      = field.fieldNum || '';
             document.getElementById('fieldLocation').value = field.fieldLocation || '';
             document.getElementById('fieldArea').value     = field.fieldArea !== null && field.fieldArea !== undefined ? field.fieldArea : '';
-            document.getElementById('datePlanted').value   = field.datePlanted || '';
-            document.getElementById('dateHarvested').value = field.dateHarvested || '';
+            if (typeof window.setDatePickerValue === 'function') {
+                window.setDatePickerValue('#datePlanted', field.datePlanted || '');
+                window.setDatePickerValue('#dateHarvested', field.dateHarvested || '');
+            } else {
+                document.getElementById('datePlanted').value   = field.datePlanted || '';
+                document.getElementById('dateHarvested').value = field.dateHarvested || '';
+            }
 
             let stObj = {};
             try { stObj = field.cropStage ? JSON.parse(field.cropStage) : {}; } catch (e) { stObj = {}; }
-            document.getElementById('cropYear').value = stObj.cropYear || '';
+            if (typeof window.setCropYearValue === 'function') window.setCropYearValue('#cropYear', stObj.cropYear || '');
 
             if (parseInt(field.newPlant, 10) === 0) {
                 document.getElementById('newPlantNo').checked = true;
@@ -1146,9 +1216,6 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 document.getElementById('newPlantYes').checked = true;
             }
 
-            document.getElementById('farmYield').value          = field.farmYield !== null && field.farmYield !== undefined ? field.farmYield : '';
-            document.getElementById('tonnageResult').value      = field.tonnageResult !== null && field.tonnageResult !== undefined ? field.tonnageResult : '';
-            document.getElementById('lkgResult').value          = field.LKGResult !== null && field.LKGResult !== undefined ? field.LKGResult : '';
             document.getElementById('farmLat').value            = field.farmLat !== null && field.farmLat !== undefined ? field.farmLat : '';
             document.getElementById('farmLong').value           = field.farmLong !== null && field.farmLong !== undefined ? field.farmLong : '';
             document.getElementById('remarksObservation').value = field.remarksObservation || '';
@@ -1162,6 +1229,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             document.getElementById('fieldVariety').value     = field.fieldVariety || '';
             document.getElementById('cropTypeId').value       = field.cropTypeId || '';
             document.getElementById('cropStage').value        = stObj.stage || '';
+            document.getElementById('ratoonType').value       = stObj.ratoon || '';
             document.getElementById('farmManager').value      = field.farmManager || '';
             document.getElementById('soilType').value         = field.soilType || '';
             document.getElementById('irrigationStatus').value = field.IrrigationStatus || 'None';

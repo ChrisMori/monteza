@@ -28,8 +28,44 @@ $fieldNum      = trim($_POST['fieldNum'] ?? '');
 $fieldLocation = trim($_POST['fieldLocation'] ?? '') ?: null;
 $fieldArea     = ($_POST['fieldArea'] ?? '') !== '' ? (float) $_POST['fieldArea'] : null;
 $cropTypeId    = ($_POST['cropTypeId'] ?? '') !== '' ? (int) $_POST['cropTypeId'] : null;
+$customCrop    = trim($_POST['customCropType'] ?? '');
 $fieldVariety  = trim($_POST['fieldVariety'] ?? '') ?: null;
-$cropStageRaw  = trim($_POST['cropStage'] ?? '');
+$customVar     = trim($_POST['customVariety'] ?? '');
+
+if ($customCrop !== '') {
+    try {
+        $stmtChk = $conn->prepare("SELECT cropTypeId FROM tblCropType WHERE cropTypeName = :name AND (isDefault = 1 OR clientId = :cid) AND isDeleted = 0 LIMIT 1");
+        $stmtChk->execute([':name' => $customCrop, ':cid' => $clientId]);
+        $existingCt = $stmtChk->fetch(PDO::FETCH_ASSOC);
+        if ($existingCt) {
+            $cropTypeId = (int) $existingCt['cropTypeId'];
+        } else {
+            $stmtIns = $conn->prepare("INSERT INTO tblCropType (clientId, cropTypeName, isDefault, addedBy) VALUES (:cid, :name, 0, :uid)");
+            $stmtIns->execute([':cid' => $clientId, ':name' => $customCrop, ':uid' => $userId]);
+            $cropTypeId = (int) $conn->lastInsertId();
+        }
+    } catch (PDOException $e) {}
+}
+
+if ($customVar !== '') {
+    $fieldVariety = $customVar;
+    try {
+        $stmtChkV = $conn->prepare("SELECT varietyId FROM tblVariety WHERE varietyName = :name AND (isDefault = 1 OR clientId = :cid) AND isDeleted = 0 LIMIT 1");
+        $stmtChkV->execute([':name' => $customVar, ':cid' => $clientId]);
+        if (!$stmtChkV->fetch(PDO::FETCH_ASSOC)) {
+            $stmtInsV = $conn->prepare("INSERT INTO tblVariety (clientId, varietyName, isDefault, addedBy) VALUES (:cid, :name, 0, :uid)");
+            $stmtInsV->execute([':cid' => $clientId, ':name' => $customVar, ':uid' => $userId]);
+        }
+    } catch (PDOException $e) {}
+}
+$cropStageRaw  = trim($_POST['customCropStage'] ?? '') !== '' ? trim($_POST['customCropStage']) : trim($_POST['cropStage'] ?? '');
+if ($cropStageRaw === '__other__') {
+    $cropStageRaw = '';
+}
+$ratoonRaw     = trim($_POST['customRatoon'] ?? '') !== '' ? trim($_POST['customRatoon']) : trim($_POST['ratoonType'] ?? '');
+if ($ratoonRaw === '__other__') {
+    $ratoonRaw = '';
+}
 $cropYearRaw   = trim($_POST['cropYear'] ?? '');
 $datePlanted   = trim($_POST['datePlanted'] ?? '') ?: null;
 $dateHarvested = trim($_POST['dateHarvested'] ?? '') ?: null;
@@ -39,15 +75,41 @@ $fieldStatus   = trim($_POST['fieldStatus'] ?? '') ?: 'Active';
 // Build cropStage JSON
 $cropStageJson = json_encode([
     'stage'    => $cropStageRaw !== '' ? $cropStageRaw : null,
+    'ratoon'   => $ratoonRaw !== '' ? $ratoonRaw : null,
     'cropYear' => $cropYearRaw !== '' ? $cropYearRaw : null
 ]);
 
 // Step 2 & 3 & 4: tblFarmDetails fields
 $farmManager        = trim($_POST['farmManager'] ?? '') ?: null;
 $soilType           = trim($_POST['soilType'] ?? '') ?: null;
+$customSoil         = trim($_POST['customSoilType'] ?? '');
+if ($customSoil !== '') {
+    $soilType = $customSoil;
+    try {
+        $stmtChkS = $conn->prepare("SELECT soilTypeId FROM tblSoilType WHERE soilTypeName = :name AND (isDefault = 1 OR clientId = :cid) AND isDeleted = 0 LIMIT 1");
+        $stmtChkS->execute([':name' => $customSoil, ':cid' => $clientId]);
+        if (!$stmtChkS->fetch(PDO::FETCH_ASSOC)) {
+            $stmtInsS = $conn->prepare("INSERT INTO tblSoilType (clientId, soilTypeName, isDefault, addedBy) VALUES (:cid, :name, 0, :uid)");
+            $stmtInsS->execute([':cid' => $clientId, ':name' => $customSoil, ':uid' => $userId]);
+        }
+    } catch (PDOException $e) {}
+} elseif ($soilType === '__other__') {
+    $soilType = null;
+}
+
 $irrigationStatus   = trim($_POST['IrrigationStatus'] ?? '') ?: 'None';
-$allowedIrrigation  = ['Irrigated', 'Rainfed', 'Drip', 'Sprinkler', 'None'];
-if (!in_array($irrigationStatus, $allowedIrrigation, true)) {
+$customIrr          = trim($_POST['customIrrigationStatus'] ?? '');
+if ($customIrr !== '') {
+    $irrigationStatus = $customIrr;
+    try {
+        $stmtChkI = $conn->prepare("SELECT irrigationId FROM tblIrrigation WHERE irrigationName = :name AND (isDefault = 1 OR clientId = :cid) AND isDeleted = 0 LIMIT 1");
+        $stmtChkI->execute([':name' => $customIrr, ':cid' => $clientId]);
+        if (!$stmtChkI->fetch(PDO::FETCH_ASSOC)) {
+            $stmtInsI = $conn->prepare("INSERT INTO tblIrrigation (clientId, irrigationName, isDefault, addedBy) VALUES (:cid, :name, 0, :uid)");
+            $stmtInsI->execute([':cid' => $clientId, ':name' => $customIrr, ':uid' => $userId]);
+        }
+    } catch (PDOException $e) {}
+} elseif ($irrigationStatus === '__other__') {
     $irrigationStatus = 'None';
 }
 $farmYield          = ($_POST['farmYield'] ?? '') !== '' ? (float) $_POST['farmYield'] : null;
@@ -101,33 +163,33 @@ try {
 
     $stmtFarm = $conn->prepare("
         INSERT INTO tblFarm
-            (clientId, farmName, fieldNum, fieldLocation, fieldArea, cropTypeId, fieldVariety, cropStage, datePlanted, dateHarvested, newPlant, fieldStatus)
+            (clientId, farmName, fieldNum, fieldLocation, fieldArea, cropTypeId, fieldVariety, cropStage, datePlanted, estimatedHarvestDate, newPlant, fieldStatus)
         VALUES
-            (:clientId, :farmName, :fieldNum, :fieldLocation, :fieldArea, :cropTypeId, :fieldVariety, :cropStage, :datePlanted, :dateHarvested, :newPlant, :fieldStatus)
+            (:clientId, :farmName, :fieldNum, :fieldLocation, :fieldArea, :cropTypeId, :fieldVariety, :cropStage, :datePlanted, :estimatedHarvestDate, :newPlant, :fieldStatus)
     ");
 
     $stmtFarm->execute([
-        ':clientId'      => $clientId,
-        ':farmName'      => $farmName,
-        ':fieldNum'      => $fieldNum,
-        ':fieldLocation' => $fieldLocation,
-        ':fieldArea'     => $fieldArea,
-        ':cropTypeId'    => $cropTypeId,
-        ':fieldVariety'  => $fieldVariety,
-        ':cropStage'     => $cropStageJson,
-        ':datePlanted'   => $datePlanted,
-        ':dateHarvested' => $dateHarvested,
-        ':newPlant'      => $newPlant,
-        ':fieldStatus'   => $fieldStatus
+        ':clientId'             => $clientId,
+        ':farmName'             => $farmName,
+        ':fieldNum'             => $fieldNum,
+        ':fieldLocation'        => $fieldLocation,
+        ':fieldArea'            => $fieldArea,
+        ':cropTypeId'           => $cropTypeId,
+        ':fieldVariety'         => $fieldVariety,
+        ':cropStage'            => $cropStageJson,
+        ':datePlanted'          => $datePlanted,
+        ':estimatedHarvestDate' => $dateHarvested,
+        ':newPlant'             => $newPlant,
+        ':fieldStatus'          => $fieldStatus
     ]);
 
     $farmId = $conn->lastInsertId();
 
     $stmtDetails = $conn->prepare("
         INSERT INTO tblFarmDetails
-            (farmId, farmManager, soilType, IrrigationStatus, farmYield, tonnageResult, LKGResult, farmLong, farmLat, farmAttachments, remarksObservation)
+            (farmId, farmManager, soilType, IrrigationStatus, farmLong, farmLat, farmAttachments, remarksObservation)
         VALUES
-            (:farmId, :farmManager, :soilType, :IrrigationStatus, :farmYield, :tonnageResult, :LKGResult, :farmLong, :farmLat, :farmAttachments, :remarksObservation)
+            (:farmId, :farmManager, :soilType, :IrrigationStatus, :farmLong, :farmLat, :farmAttachments, :remarksObservation)
     ");
 
     $stmtDetails->execute([
@@ -135,9 +197,6 @@ try {
         ':farmManager'        => $farmManager,
         ':soilType'           => $soilType,
         ':IrrigationStatus'   => $irrigationStatus,
-        ':farmYield'          => $farmYield,
-        ':tonnageResult'      => $tonnageResult,
-        ':LKGResult'          => $lkgResult,
         ':farmLong'           => $farmLong,
         ':farmLat'            => $farmLat,
         ':farmAttachments'    => $farmAttachmentsJson,

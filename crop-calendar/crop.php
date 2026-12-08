@@ -576,7 +576,7 @@
             <option value="Bago Plantation">Bago Plantation</option>
         </select>
 
-        <button type="button" class="btn btn-success">
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#scheduleOperationModal">
             <i class="ph ph-plus"></i>
             <span>Schedule Operation</span>
         </button>
@@ -1121,3 +1121,5 @@
         renderCriticalWindows();
     })();
 </script>
+
+<?php include __DIR__ . '/modal/schedule-operation.php'; ?>

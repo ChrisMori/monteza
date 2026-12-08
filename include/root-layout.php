@@ -19,9 +19,13 @@
     <div class="app-shell">
         <?php include($_SERVER["DOCUMENT_ROOT"] . '/' . $webRoot . '/include/left-menu.php'); ?>
 
-        <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
-            <div class="d-flex flex-column flex-column-fluid">
-                <?php require_once $content; ?>
+        <div class="app-content-col" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <?php include($_SERVER["DOCUMENT_ROOT"] . '/' . $webRoot . '/include/header.php'); ?>
+
+            <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
+                <div class="d-flex flex-column flex-column-fluid">
+                    <?php require_once $content; ?>
+                </div>
             </div>
         </div>
     </div>

@@ -57,6 +57,10 @@ if ($initials === '') {
     }
 
     .left-sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
         width: 235px;
         min-width: 235px;
         background-color: var(--theme-white);
@@ -69,12 +73,22 @@ if ($initials === '') {
     .sidebar-logo {
         display: flex;
         align-items: center;
-        gap: 10px;
-        margin: -16px -12px 0;
-        padding: 14px 16px;
-        background-color: var(--theme-green);
-        color: #FFFFFF;
+        justify-content: center;
+        margin: -16px -12px 12px;
+        padding: 0;
+        height: 61px;
+        overflow: hidden;
+        background-color: #FFFFFF;
+        border-bottom: 1px solid var(--theme-gray-border);
         text-decoration: none;
+        flex-shrink: 0;
+    }
+
+    .sidebar-logo-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
     }
 
     .sidebar-logo-mark {
@@ -160,7 +174,7 @@ if ($initials === '') {
 
     .sidebar-link.active {
         background-color: var(--theme-green);
-        color: var(--theme-white);
+        color: #FFFFFF;
     }
 
     .sidebar-link i {
@@ -217,8 +231,8 @@ if ($initials === '') {
     }
 
     .sidebar-sublink.active {
-        background-color: var(--theme-green-light);
-        color: var(--theme-green);
+        background-color: var(--theme-green);
+        color: #FFFFFF;
         font-weight: 600;
     }
 
@@ -329,30 +343,11 @@ if ($initials === '') {
 
 <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
-<header class="mobile-header">
-    <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open menu">
-        <i class="ph ph-list"></i>
-    </button>
-    <span class="mobile-page-title"><?php echo htmlspecialchars($pageTitle ?? 'Dashboard'); ?></span>
-</header>
-
 <aside id="leftSidebar" class="left-sidebar">
     <!-- Logo Horizontal -->
     <a href="<?php echo WEB_ROOT; ?>" class="sidebar-logo">
-        <div class="sidebar-logo-mark">
-            <i class="ph ph-stack" style="font-size: 18px;"></i>
-        </div>
-        <span class="sidebar-logo-text">Monteza</span>
+        <img src="<?php echo WEB_ROOT; ?>assets/images/logo/horizontal.jpeg" alt="Monteza" class="sidebar-logo-img">
     </a>
-
-    <!-- Centered Circle Icon, Name, Position -->
-    <div class="sidebar-profile">
-        <div class="profile-circle">
-            <?php echo htmlspecialchars($initials); ?>
-        </div>
-        <div class="profile-name"><?php echo htmlspecialchars($displayName); ?></div>
-        <div class="profile-position"><?php echo htmlspecialchars($displayPosition); ?></div>
-    </div>
 
     <!-- Navigation -->
     <nav class="sidebar-nav">
@@ -397,6 +392,11 @@ if ($initials === '') {
             <i class="ph ph-calendar-dots"></i>
             <span>Crop Calendar</span>
         </a>
+
+        <a href="<?php echo WEB_ROOT; ?>inventory/" class="sidebar-link <?php echo ($activePage === 'Inventory') ? 'active' : ''; ?>">
+            <i class="ph ph-package"></i>
+            <span>Inventory</span>
+        </a>
     </nav>
 
     <!-- Bottom Footer Actions -->
@@ -405,11 +405,6 @@ if ($initials === '') {
             <i class="ph ph-gear"></i>
             <span>Settings</span>
         </a>
-
-        <button type="button" id="themeToggleBtn" class="sidebar-link sidebar-btn">
-            <i id="themeToggleIcon" class="ph ph-moon"></i>
-            <span id="themeToggleLabel">Dark Mode</span>
-        </button>
 
         <a href="<?php echo WEB_ROOT; ?>?logout" class="sidebar-link sidebar-link-logout">
             <i class="ph ph-sign-out"></i>
@@ -420,32 +415,6 @@ if ($initials === '') {
 
 <script>
     (function () {
-        const root = document.documentElement;
-        const btn = document.getElementById('themeToggleBtn');
-        const label = document.getElementById('themeToggleLabel');
-        const icon = document.getElementById('themeToggleIcon');
-
-        function applyTheme(mode) {
-            if (mode === 'dark') {
-                root.setAttribute('data-theme', 'dark');
-                label.textContent = 'Light Mode';
-                icon.className = 'ph ph-sun';
-            } else {
-                root.removeAttribute('data-theme');
-                label.textContent = 'Dark Mode';
-                icon.className = 'ph ph-moon';
-            }
-        }
-
-        const savedTheme = localStorage.getItem('themeMode') || 'light';
-        applyTheme(savedTheme);
-
-        btn.addEventListener('click', function () {
-            const nextTheme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-            localStorage.setItem('themeMode', nextTheme);
-            applyTheme(nextTheme);
-        });
-
         const sidebar = document.getElementById('leftSidebar');
         const backdrop = document.getElementById('sidebarBackdrop');
         const mobileMenuBtn = document.getElementById('mobileMenuBtn');
@@ -455,9 +424,14 @@ if ($initials === '') {
             backdrop.classList.remove('open');
         }
 
-        mobileMenuBtn.addEventListener('click', function () {
-            sidebar.classList.toggle('open');
-            backdrop.classList.toggle('open');
+        document.addEventListener('DOMContentLoaded', function () {
+            const btn = document.getElementById('mobileMenuBtn');
+            if (btn) {
+                btn.addEventListener('click', function () {
+                    sidebar.classList.toggle('open');
+                    backdrop.classList.toggle('open');
+                });
+            }
         });
 
         backdrop.addEventListener('click', closeDrawer);
