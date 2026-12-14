@@ -701,8 +701,7 @@
                     const $opt = $('<option></option>')
                         .val(fm.farmId)
                         .attr('data-farm-name', fm.farmName || '')
-                        .attr('data-field-num', fm.fieldNum || '')
-                        .text((fm.farmName || 'Farm') + (fm.fieldNum ? ' [' + fm.fieldNum + ']' : ''));
+                        .text(fm.farmName || 'Farm');
                     $locSel.append($opt);
                 });
                 $locSel.select2({

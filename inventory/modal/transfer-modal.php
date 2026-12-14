@@ -241,9 +241,8 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                     const $opt = $('<option></option>')
                         .val(fm.farmId)
                         .attr('data-farm-name', fm.farmName || '')
-                        .attr('data-field-num', fm.fieldNum || '')
                         .attr('data-current', isSame ? '1' : '0')
-                        .text((fm.farmName || 'Farm') + (fm.fieldNum ? ' [' + fm.fieldNum + ']' : ''));
+                        .text(fm.farmName || 'Farm');
                     if (isSame) $opt.prop('disabled', true);
                     $sel.append($opt);
                 });
@@ -350,7 +349,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                         grouped[catName].forEach(function (item) {
                             const locText = item.locationType === 'bodega'
                                 ? (item.bodegaName || 'Bodega')
-                                : (item.farmName ? (item.farmName + (item.fieldNum ? ' (' + item.fieldNum + ')' : '')) : 'Farm');
+                                : (item.farmName || 'Farm');
                             const qtyLabel = (item.category === 'Tractors & Fleet' || item.category === 'Implements')
                                 ? '1 Unit'
                                 : Number(item.quantity || 0).toLocaleString();

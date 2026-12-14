@@ -31,7 +31,7 @@ try {
                 f.farmName,
                 CONCAT_WS(' ', e.firstName, e.lastName) AS supervisorName
             FROM tblCrew c
-            LEFT JOIN tblFarm f ON f.farmId = c.farmId
+            LEFT JOIN tblField f ON f.fieldId = c.farmId
             LEFT JOIN tblEmployee e ON e.employeeId = c.supervisorId AND e.isDeleted = 0
             WHERE c.clientId = :clientId AND c.isDeleted = 0
             ORDER BY c.crewName ASC
@@ -40,7 +40,7 @@ try {
         $crews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         // Fetch farms for dropdown
-        $stmtFarms = $conn->prepare("SELECT farmId, farmName, fieldNum FROM tblFarm WHERE clientId = :clientId OR clientId IS NULL ORDER BY farmName ASC");
+        $stmtFarms = $conn->prepare("SELECT fieldId AS farmId, farmName, fieldNum FROM tblField WHERE clientId = :clientId OR clientId IS NULL ORDER BY farmName ASC");
         $stmtFarms->execute([':clientId' => $clientId]);
         $farms = $stmtFarms->fetchAll(PDO::FETCH_ASSOC);
 

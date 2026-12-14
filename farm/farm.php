@@ -25,7 +25,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
         $stmtDash = $conn->prepare('
             SELECT
-                f.farmId,
+                f.fieldId,
                 f.farmName,
                 f.fieldNum,
                 f.fieldLocation,
@@ -37,10 +37,10 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 f.mapVertex,
                 d.farmLat,
                 d.farmLong
-            FROM tblFarm f
-            LEFT JOIN tblFarmDetails d ON d.farmId = f.farmId
+            FROM tblField f
+            LEFT JOIN tblFieldDetails d ON d.fieldId = f.fieldId
             WHERE f.clientId = :clientId AND f.isDeleted = 0
-            ORDER BY f.farmId DESC
+            ORDER BY f.fieldId DESC
         ');
         $stmtDash->execute([':clientId' => $dashClientId]);
         $dashFields = $stmtDash->fetchAll(PDO::FETCH_ASSOC);
@@ -444,6 +444,13 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
             <i class="ph ph-plus"></i>
             <span>Add Field</span>
         </button>
+
+        <span style="width: 1px; height: 22px; background-color: var(--theme-gray-border); margin: 0 2px;"></span>
+
+        <button type="button" class="btn btn-gray" id="btnFarmDrawer" data-bs-toggle="offcanvas" data-bs-target="#farmDrawer" aria-controls="farmDrawer">
+            <i class="ph ph-plant"></i>
+            <span>Farm</span>
+        </button>
     </div>
 </div>
 
@@ -751,3 +758,4 @@ $quickStageLabel = !empty($quickStageObj['stage']) ? $quickStageObj['stage'] : '
 </script>
 
 <?php include __DIR__ . '/modal/field.php'; ?>
+<?php include __DIR__ . '/modal/farm-drawer.php'; ?>

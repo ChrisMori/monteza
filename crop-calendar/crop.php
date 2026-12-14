@@ -1,4 +1,252 @@
+<?php
+$ccActiveHa     = 0.0;
+$ccActiveBlocks = 0;
+$ccCriticalOps  = 0;
+$ccHarvestBlks  = 0;
+$ccRatoonBlks   = 0;
+$ccScheduleRows = [];
+$ccAlerts       = [];
+
+if (isset($conn) && isset($_SESSION['user_id'])) {
+    try {
+        $stmtU = $conn->prepare("SELECT clientId FROM tblUser WHERE userId = :uid LIMIT 1");
+        $stmtU->execute([':uid' => (int) $_SESSION['user_id']]);
+        $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
+        $ccClientId = isset($uRow['clientId']) && $uRow['clientId'] !== null ? (int) $uRow['clientId'] : 0;
+
+        // 1. Fields for KPIs + lookup
+        $fieldLookup = [];
+        $stmtF = $conn->prepare("
+            SELECT fieldId, farmName, fieldNum, fieldArea, fieldVariety, newPlant, estimatedHarvestDate, fieldStatus, mapVertex
+            FROM tblField
+            WHERE clientId = :cid AND isDeleted = 0
+            ORDER BY farmName ASC, fieldNum ASC
+        ");
+        $stmtF->execute([':cid' => $ccClientId]);
+        $allFields = $stmtF->fetchAll(PDO::FETCH_ASSOC);
+        $nowTs = time();
+        $in90Days = strtotime('+90 days');
+
+        foreach ($allFields as $f) {
+            $fieldLookup[(string) $f['fieldId']] = $f;
+            $ccActiveBlocks++;
+            $ccActiveHa += (float) ($f['fieldArea'] ?? 0);
+            if ((int) ($f['newPlant'] ?? 1) === 0) $ccRatoonBlks++;
+            if (!empty($f['estimatedHarvestDate'])) {
+                $hTs = strtotime($f['estimatedHarvestDate']);
+                if ($hTs && $hTs >= $nowTs && $hTs <= $in90Days) $ccHarvestBlks++;
+            }
+        }
+
+        // 2. Scheduled Operations from tblCropOperation
+        try {
+            $stmtOp = $conn->prepare("
+                SELECT * FROM tblCropOperation
+                WHERE clientId = :cid AND isDeleted = 0
+                ORDER BY COALESCE(targetStartDate, DATE(dateAdded)) ASC, operationId ASC
+            ");
+            $stmtOp->execute([':cid' => $ccClientId]);
+            $ops = $stmtOp->fetchAll(PDO::FETCH_ASSOC);
+
+            $byField = [];
+            foreach ($ops as $op) {
+                $prio = strtolower((string) ($op['priority'] ?? 'medium'));
+                $isCrit = ($prio === 'high' || $prio === 'critical');
+                if ($isCrit) $ccCriticalOps++;
+
+                $startStr = $op['targetStartDate'] ?: date('Y-m-d', strtotime($op['dateAdded']));
+                $dur = max(1, (int) ($op['durationDays'] ?? 1));
+                $endStr = date('Y-m-d', strtotime($startStr . ' +' . ($dur - 1) . ' days'));
+
+                $opTypeL = strtolower((string) ($op['operationType'] ?? ''));
+                $barCls = 'bar-growth';
+                if (strpos($opTypeL, 'harvest') !== false || strpos($opTypeL, 'mill') !== false) $barCls = 'bar-green';
+                elseif (strpos($opTypeL, 'fertil') !== false) $barCls = 'bar-amber';
+                elseif (strpos($opTypeL, 'ratoon') !== false) $barCls = 'bar-purple';
+                elseif (strpos($opTypeL, 'weed') !== false || strpos($opTypeL, 'herbic') !== false || strpos($opTypeL, 'pest') !== false) $barCls = $isCrit ? 'bar-danger' : 'bar-blue';
+                elseif (strpos($opTypeL, 'irrig') !== false) $barCls = 'bar-cyan';
+
+                $fIds = [];
+                if (!empty($op['affectedFields'])) {
+                    $dec = json_decode($op['affectedFields'], true);
+                    if (is_array($dec)) $fIds = $dec;
+                }
+                foreach ($fIds as $fid) {
+                    $fk = (string) $fid;
+                    if (!isset($byField[$fk])) {
+                        $fm = $fieldLookup[$fk] ?? null;
+                        $byField[$fk] = [
+                            'farmName'  => $fm ? ($fm['farmName'] ?: 'Unassigned Farm') : 'Unassigned Farm',
+                            'fieldNum'  => $fm ? ('Field ' . ($fm['fieldNum'] ?: $fk)) : ('Field #' . $fk),
+                            'name'      => $fm ? (($fm['farmName'] ?: 'Farm') . ' • Field ' . ($fm['fieldNum'] ?: $fk)) : ('Field #' . $fk),
+                            'meta'      => $fm ? (number_format((float) ($fm['fieldArea'] ?? 0), 1) . ' ha' . (!empty($fm['fieldVariety']) ? ' • ' . $fm['fieldVariety'] : '')) : '',
+                            'mapVertex' => $fm ? ($fm['mapVertex'] ?? '') : '',
+                            'bars'      => []
+                        ];
+                    }
+                    $fmRow = $fieldLookup[$fk] ?? null;
+                    $byField[$fk]['bars'][] = [
+                        'label'           => $op['operationName'] ?: $op['operationType'],
+                        'start'           => $startStr,
+                        'end'             => $endStr,
+                        'cls'             => $barCls,
+                        'critical'        => $isCrit,
+                        'operationId'     => (int) $op['operationId'],
+                        'operationType'   => $op['operationType'] ?? '',
+                        'operationName'   => $op['operationName'] ?? '',
+                        'targetStartDate' => $startStr,
+                        'durationDays'    => $dur,
+                        'assignedTo'      => $op['assignedTo'] ?? '—',
+                        'priority'        => $op['priority'] ?? 'Medium',
+                        'status'          => $op['status'] ?? 'Scheduled',
+                        'requiredLabor'   => $op['requiredLabor'] ?? 0,
+                        'estimatedCost'   => (float) ($op['estimatedCost'] ?? 0),
+                        'farmName'        => $fmRow ? ($fmRow['farmName'] ?: '—') : '—',
+                        'fieldNum'        => $fmRow ? ('Field ' . ($fmRow['fieldNum'] ?: $fk)) : ('Field #' . $fk),
+                        'fieldArea'       => $fmRow ? (number_format((float) ($fmRow['fieldArea'] ?? 0), 1) . ' ha') : '—',
+                        'fieldVariety'    => $fmRow ? ($fmRow['fieldVariety'] ?: '—') : '—'
+                    ];
+                }
+
+                // Add High-priority / upcoming operation to Business Protection Alerts
+                if ($isCrit && count($ccAlerts) < 4) {
+                    $firstFld = !empty($fIds) && isset($fieldLookup[(string) $fIds[0]]) ? $fieldLookup[(string) $fIds[0]] : null;
+                    $fldLbl = $firstFld ? (($firstFld['farmName'] ?: 'Farm') . ' Field ' . ($firstFld['fieldNum'] ?: '')) : (count($fIds) . ' Fields');
+                    $ccAlerts[] = [
+                        'tone'  => 'danger',
+                        'icon'  => 'ph-warning',
+                        'pill'  => $op['operationType'] . ' (High Priority)',
+                        'title' => $fldLbl,
+                        'desc'  => ($op['operationName'] ?: $op['operationType']) . ' scheduled for ' . date('M d, Y', strtotime($startStr))
+                    ];
+                }
+            }
+            $idx = 1;
+            foreach ($byField as $row) {
+                $row['name'] = $idx . '. ' . $row['name'];
+                $ccScheduleRows[] = $row;
+                $idx++;
+            }
+        } catch (PDOException $e) {}
+
+        // 3. Low Stock Alerts from tblInventory
+        try {
+            $stmtLow = $conn->prepare("
+                SELECT itemName, quantity, reorderPoint
+                FROM tblInventory
+                WHERE clientId = :cid AND isDeleted = 0 AND reorderPoint IS NOT NULL AND reorderPoint > 0 AND quantity <= reorderPoint
+                ORDER BY quantity ASC
+                LIMIT 3
+            ");
+            $stmtLow->execute([':cid' => $ccClientId]);
+            foreach ($stmtLow->fetchAll(PDO::FETCH_ASSOC) as $ls) {
+                $ccAlerts[] = [
+                    'tone'  => 'amber',
+                    'icon'  => 'ph-package',
+                    'pill'  => 'Low Input Stock',
+                    'title' => $ls['itemName'],
+                    'desc'  => 'Only ' . (float) $ls['quantity'] . ' left (reorder point: ' . (float) $ls['reorderPoint'] . ')'
+                ];
+            }
+        } catch (PDOException $e) {}
+    } catch (PDOException $e) {}
+}
+?>
 <style>
+    .tl-phase-farm {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--theme-green);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 3px;
+    }
+
+    .tl-phase-field-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .tl-phase-thumb {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        overflow: hidden;
+        flex-shrink: 0;
+        position: relative;
+        background-color: var(--theme-gray-bg);
+        border: 1px solid var(--theme-green);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .tl-phase-thumb.empty {
+        border: 1px dashed var(--theme-gray-border);
+        color: var(--theme-gray-text);
+        font-size: 13px;
+        opacity: 0.7;
+    }
+
+    .tl-phase-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .tl-phase-thumb svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .timeline-bar,
+    .mg-pill {
+        cursor: pointer;
+    }
+
+    .vco-section-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--theme-green);
+        padding-bottom: 6px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--theme-gray-border);
+    }
+
+    .vco-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 16px;
+        margin-bottom: 14px;
+    }
+
+    .vco-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .vco-label {
+        font-size: 11px;
+        color: var(--theme-gray-text);
+    }
+
+    .vco-value {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--theme-black);
+    }
+
     .crop-dash-header {
         display: flex;
         align-items: center;
@@ -589,8 +837,8 @@
     <div class="kpi-card bg-success-card">
         <div class="kpi-content">
             <span class="kpi-title">Active Field Blocks</span>
-            <span class="kpi-value">950.0 ha</span>
-            <span class="kpi-sub">18 Blocks Tracked</span>
+            <span class="kpi-value"><?php echo number_format($ccActiveHa, 1); ?> ha</span>
+            <span class="kpi-sub"><?php echo $ccActiveBlocks; ?> <?php echo $ccActiveBlocks === 1 ? 'Block' : 'Blocks'; ?> Tracked</span>
         </div>
         <div class="kpi-icon">
             <i class="ph ph-squares-four"></i>
@@ -601,8 +849,8 @@
     <div class="kpi-card bg-warning-card">
         <div class="kpi-content">
             <span class="kpi-title">Critical Window Alerts</span>
-            <span class="kpi-value">4 Blocks</span>
-            <span class="kpi-sub">Fertilization &amp; Weeding Due</span>
+            <span class="kpi-value"><?php echo $ccCriticalOps; ?> <?php echo $ccCriticalOps === 1 ? 'Alert' : 'Alerts'; ?></span>
+            <span class="kpi-sub">High-Priority Operations</span>
         </div>
         <div class="kpi-icon">
             <i class="ph ph-warning-circle"></i>
@@ -613,8 +861,8 @@
     <div class="kpi-card bg-primary-card">
         <div class="kpi-content">
             <span class="kpi-title">Peak Milling / Harvest Window</span>
-            <span class="kpi-value">3 Blocks</span>
-            <span class="kpi-sub">November &rarr; January Quota</span>
+            <span class="kpi-value"><?php echo $ccHarvestBlks; ?> <?php echo $ccHarvestBlks === 1 ? 'Block' : 'Blocks'; ?></span>
+            <span class="kpi-sub">Harvest Due Within 90 Days</span>
         </div>
         <div class="kpi-icon">
             <i class="ph ph-calendar-check"></i>
@@ -625,8 +873,8 @@
     <div class="kpi-card bg-purple-card">
         <div class="kpi-content">
             <span class="kpi-title">Ratoon Transition Due</span>
-            <span class="kpi-value">2 Blocks</span>
-            <span class="kpi-sub">Stubble Shaving &lt; 14 Days</span>
+            <span class="kpi-value"><?php echo $ccRatoonBlks; ?> <?php echo $ccRatoonBlks === 1 ? 'Block' : 'Blocks'; ?></span>
+            <span class="kpi-sub">Active Ratoon Parcels</span>
         </div>
         <div class="kpi-icon">
             <i class="ph ph-arrows-clockwise"></i>
@@ -711,26 +959,21 @@
                 <div class="timeline-title mb-0">Business Protection Alerts</div>
             </div>
 
-            <div class="bpa-item amber">
-                <span class="bpa-pill amber"><i class="ph ph-clock-countdown"></i><span>Fertilization Window Closing</span></span>
-                <div class="bpa-text">
-                    <strong>Riverside Field 02</strong> &bull; Apply Urea/14-14-14 within 5 days to prevent tiller loss
+            <?php if (empty($ccAlerts)): ?>
+                <div class="d-flex flex-column align-items-center justify-content-center text-center py-4" style="color: var(--theme-gray-text); gap: 6px;">
+                    <i class="ph ph-shield-check" style="font-size: 32px; color: var(--theme-green); opacity: 0.75;"></i>
+                    <span style="font-size: 12.5px;">No active alerts. All clear!</span>
                 </div>
-            </div>
-
-            <div class="bpa-item danger">
-                <span class="bpa-pill danger"><i class="ph ph-warning"></i><span>Ratoon Delay Risk</span></span>
-                <div class="bpa-text">
-                    <strong>Sunrise Field 03</strong> &bull; Harvested Nov 18; shave &amp; irrigate within 7 days
-                </div>
-            </div>
-
-            <div class="bpa-item blue">
-                <span class="bpa-pill blue"><i class="ph ph-lock-simple"></i><span>Mill Quota Slot Locked</span></span>
-                <div class="bpa-text">
-                    <strong>Riverside Field 04</strong> &bull; VMC Quota #Q-114 active through Dec 10
-                </div>
-            </div>
+            <?php else: ?>
+                <?php foreach ($ccAlerts as $al): ?>
+                    <div class="bpa-item <?php echo htmlspecialchars($al['tone']); ?>">
+                        <span class="bpa-pill <?php echo htmlspecialchars($al['tone']); ?>"><i class="ph <?php echo htmlspecialchars($al['icon']); ?>"></i><span><?php echo htmlspecialchars($al['pill']); ?></span></span>
+                        <div class="bpa-text">
+                            <strong><?php echo htmlspecialchars($al['title']); ?></strong> &bull; <?php echo htmlspecialchars($al['desc']); ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
         </div>
 
         <!-- Quick Actions & Sync (No Outer Card) -->
@@ -797,52 +1040,7 @@
         const totalMs    = endDate.getTime() - originDate.getTime();
         const trackTotalPx = TOTAL_MONTHS * COL_WIDTH;
 
-        const sampleSchedule = [
-            {
-                name: '1. Riverside • Field 04',
-                meta: '(18.5 ha • Phil 8013)',
-                bars: [
-                    { label: 'Milling / Harvest', start: '2026-11-05', end: '2027-02-15', cls: 'bar-green' }
-                ]
-            },
-            {
-                name: '2. Riverside • Field 02',
-                meta: '(18.5 ha • Phil 8013)',
-                bars: [
-                    { label: 'Basal Fertilization', start: '2026-11-10', end: '2026-12-28', cls: 'bar-amber' },
-                    { label: 'Grand Growth', start: '2027-01-01', end: '2027-05-15', cls: 'bar-growth' }
-                ]
-            },
-            {
-                name: '3. Sunrise • Field 03',
-                meta: '(15.0 ha • Phil 99-1793)',
-                bars: [
-                    { label: 'Ratoon Stubble Shaving', start: '2026-11-20', end: '2027-01-18', cls: 'bar-purple' },
-                    { label: 'Top-Dress Fertilizer', start: '2027-01-20', end: '2027-03-10', cls: 'bar-blue' }
-                ]
-            },
-            {
-                name: '4. Greenfield • Field 01',
-                meta: '(12.5 ha • Phil 8013)',
-                bars: [
-                    { label: 'Pre-Emergent Herbicide Due', start: '2026-11-15', end: '2027-01-25', cls: 'bar-danger' }
-                ]
-            },
-            {
-                name: '5. North Block • Field 05',
-                meta: '(14.0 ha • VMC 84-524)',
-                bars: [
-                    { label: 'Furrow Irrigation & Cultivation', start: '2026-10-20', end: '2027-02-10', cls: 'bar-cyan' }
-                ]
-            },
-            {
-                name: '6. South Field • Field 02',
-                meta: '(15.0 ha • Phil 8013)',
-                bars: [
-                    { label: 'Harvest & VMC Mill Quota', start: '2026-12-05', end: '2027-02-20', cls: 'bar-purple' }
-                ]
-            }
-        ];
+        const sampleSchedule = <?php echo json_encode($ccScheduleRows, JSON_UNESCAPED_UNICODE); ?>;
 
         const scrollEl    = document.getElementById('tlScrollContainer');
         const headRowEl   = document.getElementById('tlHeadRow');
@@ -878,7 +1076,102 @@
                 MONTHS_SHORT[d2.getMonth()] + ' ' + d2.getFullYear();
         }
 
+        function ccTileUrl(lat, lng, z) {
+            const latRad = lat * Math.PI / 180;
+            const n = Math.pow(2, z);
+            const x = Math.floor((lng + 180) / 360 * n);
+            const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+            return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
+        }
+
+        function ccPolySvg(verts, size) {
+            let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+            verts.forEach(function (p) {
+                if (p[0] < minLat) minLat = p[0];
+                if (p[0] > maxLat) maxLat = p[0];
+                if (p[1] < minLng) minLng = p[1];
+                if (p[1] > maxLng) maxLng = p[1];
+            });
+            const pad = size * 0.16;
+            const spanLat = (maxLat - minLat) || 0.0001;
+            const spanLng = (maxLng - minLng) || 0.0001;
+            const scale = (size - pad * 2) / Math.max(spanLat, spanLng);
+            const ox = (size - spanLng * scale) / 2;
+            const oy = (size - spanLat * scale) / 2;
+            const pts = verts.map(function (p) {
+                return (ox + (p[1] - minLng) * scale).toFixed(1) + ',' + (oy + (maxLat - p[0]) * scale).toFixed(1);
+            }).join(' ');
+            return '<svg viewBox="0 0 ' + size + ' ' + size + '"><polygon points="' + pts + '" fill="rgba(60,134,90,0.48)" stroke="#22D3EE" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+        }
+
+        function renderPhaseCellHtml(row) {
+            let verts = [];
+            try {
+                const p = row.mapVertex ? JSON.parse(row.mapVertex) : [];
+                if (Array.isArray(p) && p.length >= 3) verts = p;
+            } catch (e) {}
+
+            let thumbHtml = '<span class="tl-phase-thumb empty"><i class="ph ph-polygon"></i></span>';
+            if (verts.length >= 3) {
+                const cLat = verts.reduce(function (s, p) { return s + p[0]; }, 0) / verts.length;
+                const cLng = verts.reduce(function (s, p) { return s + p[1]; }, 0) / verts.length;
+                thumbHtml = '<span class="tl-phase-thumb"><img src="' + ccTileUrl(cLat, cLng, 15) + '" alt="" loading="lazy">' + ccPolySvg(verts, 28) + '</span>';
+            }
+
+            return (
+                '<div class="timeline-field-cell">' +
+                    '<div class="tl-phase-farm">' + (row.farmName || 'Farm') + '</div>' +
+                    '<div class="tl-phase-field-row">' +
+                        thumbHtml +
+                        '<div style="min-width:0;">' +
+                            '<div class="timeline-field-name text-truncate">' + (row.fieldNum || row.name) + '</div>' +
+                            '<div class="timeline-field-meta text-truncate">' + (row.meta || '') + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>'
+            );
+        }
+
+        function formatVcoDate(str) {
+            if (!str) return '—';
+            const d = new Date(str + 'T00:00:00');
+            if (isNaN(d.getTime())) return str;
+            const months = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.'];
+            return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+        }
+
+        function openViewCropOpModal(bar) {
+            if (!bar) return;
+            const setTxt = function (id, val) {
+                const el = document.getElementById(id);
+                if (el) el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? val : '—';
+            };
+            const startStr = bar.targetStartDate || bar.start || '';
+            const dur = Math.max(1, parseInt(bar.durationDays || '1', 10));
+            setTxt('vcoOpType', bar.operationType || bar.label);
+            setTxt('vcoOpName', bar.operationName || bar.label);
+            setTxt('vcoStartDate', formatVcoDate(startStr));
+            setTxt('vcoDuration', dur + (dur === 1 ? ' Day' : ' Days'));
+            setTxt('vcoAssignedTo', bar.assignedTo);
+            setTxt('vcoPriority', bar.priority);
+            setTxt('vcoStatus', bar.status);
+            setTxt('vcoFarmName', bar.farmName);
+            setTxt('vcoFieldNum', bar.fieldNum);
+            setTxt('vcoFieldArea', bar.fieldArea);
+            setTxt('vcoVariety', bar.fieldVariety);
+            setTxt('vcoLabor', bar.requiredLabor ? (bar.requiredLabor + ' Staff') : '—');
+            setTxt('vcoCost', '₱ ' + Number(bar.estimatedCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+            const mEl = document.getElementById('viewCropOpModal');
+            if (mEl && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(mEl).show();
+            }
+        }
+
         function renderMonthlyGrid() {
+            if (!sampleSchedule.length) {
+                mgScrollEl.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center text-center py-5" style="color: var(--theme-gray-text); gap: 8px;"><i class="ph ph-calendar-blank" style="font-size: 38px; opacity: 0.45;"></i><span style="font-size: 13px; font-weight: 600;">No scheduled operations yet.</span><span style="font-size: 12px; opacity: 0.8;">Click Schedule Operation to add one to the timeline.</span></div>';
+                return;
+            }
             let headHtml = '<div class="timeline-head-cell">Field</div>';
             for (let i = 0; i < TOTAL_MONTHS; i++) {
                 const d = new Date(originDate.getFullYear(), originDate.getMonth() + i, 1);
@@ -897,18 +1190,18 @@
                 '</div>';
 
             let rowsHtml = todayLineHtml;
-            sampleSchedule.forEach(function (row) {
+            sampleSchedule.forEach(function (row, rIdx) {
                 let cellsHtml = '';
                 for (let i = 0; i < TOTAL_MONTHS; i++) {
                     const mStart = new Date(originDate.getFullYear(), originDate.getMonth() + i, 1).getTime();
                     const mEnd   = new Date(originDate.getFullYear(), originDate.getMonth() + i + 1, 0, 23, 59, 59).getTime();
 
                     let pillsHtml = '';
-                    row.bars.forEach(function (bar) {
+                    row.bars.forEach(function (bar, bIdx) {
                         const bStart = new Date(bar.start + 'T00:00:00').getTime();
                         const bEnd   = new Date(bar.end + 'T23:59:59').getTime();
                         if (bEnd >= mStart && bStart <= mEnd) {
-                            pillsHtml += '<span class="mg-pill ' + bar.cls + '" title="' + bar.label + '">' + bar.label + '</span>';
+                            pillsHtml += '<span class="mg-pill ' + bar.cls + '" data-ridx="' + rIdx + '" data-bidx="' + bIdx + '" title="' + bar.label + '">' + bar.label + '</span>';
                         }
                     });
 
@@ -917,10 +1210,7 @@
 
                 rowsHtml +=
                     '<div class="timeline-row">' +
-                        '<div class="timeline-field-cell">' +
-                            '<div class="timeline-field-name">' + row.name + '</div>' +
-                            '<div class="timeline-field-meta">' + row.meta + '</div>' +
-                        '</div>' +
+                        renderPhaseCellHtml(row) +
                         '<div class="timeline-track-cell">' +
                             cellsHtml +
                         '</div>' +
@@ -931,6 +1221,10 @@
         }
 
         function renderTimeline() {
+            if (!sampleSchedule.length) {
+                scrollEl.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center text-center py-5" style="color: var(--theme-gray-text); gap: 8px;"><i class="ph ph-calendar-blank" style="font-size: 38px; opacity: 0.45;"></i><span style="font-size: 13px; font-weight: 600;">No scheduled operations yet.</span><span style="font-size: 12px; opacity: 0.8;">Click Schedule Operation to add one to the timeline.</span></div>';
+                return;
+            }
             let headHtml = '<div class="timeline-head-cell">Phase</div>';
             for (let i = 0; i < TOTAL_MONTHS; i++) {
                 const d = new Date(originDate.getFullYear(), originDate.getMonth() + i, 1);
@@ -951,9 +1245,9 @@
             const monthBgCells = '<div class="timeline-month-bg"></div>'.repeat(TOTAL_MONTHS);
 
             let rowsHtml = todayLineHtml;
-            sampleSchedule.forEach(function (row) {
+            sampleSchedule.forEach(function (row, rIdx) {
                 let barsHtml = '';
-                row.bars.forEach(function (bar) {
+                row.bars.forEach(function (bar, bIdx) {
                     const bStart = new Date(bar.start + 'T00:00:00').getTime();
                     const bEnd   = new Date(bar.end + 'T23:59:59').getTime();
 
@@ -964,15 +1258,12 @@
                     const leftPx  = ((clampedStart - originDate.getTime()) / totalMs) * trackTotalPx;
                     const widthPx = Math.max(40, ((clampedEnd - clampedStart) / totalMs) * trackTotalPx);
 
-                    barsHtml += '<div class="timeline-bar ' + bar.cls + '" style="left: ' + leftPx.toFixed(1) + 'px; width: ' + widthPx.toFixed(1) + 'px;" title="' + bar.label + ' (' + bar.start + ' to ' + bar.end + ')">' + bar.label + '</div>';
+                    barsHtml += '<div class="timeline-bar ' + bar.cls + '" data-ridx="' + rIdx + '" data-bidx="' + bIdx + '" style="left: ' + leftPx.toFixed(1) + 'px; width: ' + widthPx.toFixed(1) + 'px;" title="' + bar.label + ' (' + bar.start + ' to ' + bar.end + ')">' + bar.label + '</div>';
                 });
 
                 rowsHtml +=
                     '<div class="timeline-row">' +
-                        '<div class="timeline-field-cell">' +
-                            '<div class="timeline-field-name">' + row.name + '</div>' +
-                            '<div class="timeline-field-meta">' + row.meta + '</div>' +
-                        '</div>' +
+                        renderPhaseCellHtml(row) +
                         '<div class="timeline-track-cell">' +
                             monthBgCells +
                             barsHtml +
@@ -982,65 +1273,47 @@
 
             bodyRowsEl.innerHTML = rowsHtml;
 
+            // Click any timeline bar or monthly pill to open read-only View Operation Modal
+            [bodyRowsEl, mgBodyEl].forEach(function (container) {
+                if (!container || container.dataset.vcoBound) return;
+                container.dataset.vcoBound = '1';
+                container.addEventListener('click', function (e) {
+                    const el = e.target.closest('.timeline-bar, .mg-pill');
+                    if (!el) return;
+                    const rIdx = parseInt(el.getAttribute('data-ridx'), 10);
+                    const bIdx = parseInt(el.getAttribute('data-bidx'), 10);
+                    if (!isNaN(rIdx) && !isNaN(bIdx) && sampleSchedule[rIdx] && sampleSchedule[rIdx].bars[bIdx]) {
+                        openViewCropOpModal(sampleSchedule[rIdx].bars[bIdx]);
+                    }
+                });
+            });
+
             // Scroll to current month as default starting line
             scrollEl.scrollLeft = PAST_MONTHS * COL_WIDTH;
             updateVisibleRangeLabel();
         }
 
-        const criticalSchedule = [
-            {
-                name: '1. Riverside • Field 02',
-                meta: '(18.5 ha • Phil 8013)',
-                badge: '5 Days Left',
-                badgeCls: 'cw-badge-amber',
-                label: 'Basal Fertilization Window Closing (Urea / 14-14-14)',
-                barCls: 'bar-amber',
-                start: '2026-12-01',
-                end: '2027-04-28'
-            },
-            {
-                name: '2. Sunrise • Field 03',
-                meta: '(15.0 ha • Phil 99-1793)',
-                badge: 'Urgent • <7 Days',
-                badgeCls: 'cw-badge-danger',
-                label: 'Stubble Shaving Pending',
-                barCls: 'bar-slate',
-                start: '2026-12-01',
-                end: '2027-04-28'
-            },
-            {
-                name: '3. Greenfield • Field 01',
-                meta: '(12.5 ha • Phil 8013)',
-                badge: 'Urgent • <7 Days',
-                badgeCls: 'cw-badge-danger',
-                label: 'Ratoon Stubble Shaving & Irrigation Cutoff',
-                barCls: 'bar-crimson',
-                start: '2026-12-01',
-                end: '2027-04-28'
-            },
-            {
-                name: '4. Greenfield • Field 01',
-                meta: '(12.5 ha • Phil 8013)',
-                badge: 'Due Soon',
-                badgeCls: 'cw-badge-danger',
-                label: 'Pre-Emergent Herbicide Application Due',
-                barCls: 'bar-crimson',
-                start: '2026-12-01',
-                end: '2027-04-28'
-            },
-            {
-                name: '5. Riverside • Field 04',
-                meta: '(18.5 ha • Phil 8013)',
-                badge: 'Quota Lock: Dec 10',
-                badgeCls: 'cw-badge-blue',
-                label: 'Peak Milling / VMC Quota #Q-114 Window',
-                barCls: 'bar-cyan',
-                start: '2026-12-01',
-                end: '2027-04-28'
-            }
-        ];
-
         function renderCriticalWindows() {
+            const cwFooter = document.querySelector('[data-tl-pane="critical"] .cw-footer-note');
+            const critRows = [];
+            let critCount = 0;
+            sampleSchedule.forEach(function (row, rIdx) {
+                const cBars = [];
+                row.bars.forEach(function (bar, bIdx) {
+                    if (bar.critical) {
+                        cBars.push({ bar: bar, rIdx: rIdx, bIdx: bIdx });
+                        critCount++;
+                    }
+                });
+                if (cBars.length) critRows.push({ row: row, bars: cBars });
+            });
+
+            if (!critRows.length) {
+                cwScrollEl.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center text-center py-5" style="color: var(--theme-gray-text); gap: 8px;"><i class="ph ph-shield-check" style="font-size: 38px; color: var(--theme-green); opacity: 0.7;"></i><span style="font-size: 13px; font-weight: 600;">No critical windows scheduled.</span><span style="font-size: 12px; opacity: 0.8;">High or Critical priority operations will appear here.</span></div>';
+                if (cwFooter) cwFooter.textContent = 'Showing 0 Critical Windows • Non-critical routine phases hidden';
+                return;
+            }
+
             let headHtml = '<div class="timeline-head-cell">Phase</div>';
             for (let i = 0; i < TOTAL_MONTHS; i++) {
                 const d = new Date(originDate.getFullYear(), originDate.getMonth() + i, 1);
@@ -1061,29 +1334,47 @@
             const monthBgCells = '<div class="timeline-month-bg"></div>'.repeat(TOTAL_MONTHS);
 
             let rowsHtml = todayLineHtml;
-            criticalSchedule.forEach(function (item) {
-                const bStart = new Date(item.start + 'T00:00:00').getTime();
-                const bEnd   = new Date(item.end + 'T23:59:59').getTime();
-                const clampedStart = Math.max(bStart, originDate.getTime());
-                const clampedEnd   = Math.min(bEnd, endDate.getTime());
-                const leftPx  = ((clampedStart - originDate.getTime()) / totalMs) * trackTotalPx;
-                const widthPx = Math.max(180, ((clampedEnd - clampedStart) / totalMs) * trackTotalPx);
+            critRows.forEach(function (entry) {
+                let barsHtml = '';
+                entry.bars.forEach(function (item) {
+                    const bar = item.bar;
+                    const bStart = new Date(bar.start + 'T00:00:00').getTime();
+                    const bEnd   = new Date(bar.end + 'T23:59:59').getTime();
+                    if (bEnd < originDate.getTime() || bStart > endDate.getTime()) return;
+                    const clampedStart = Math.max(bStart, originDate.getTime());
+                    const clampedEnd   = Math.min(bEnd, endDate.getTime());
+                    const leftPx  = ((clampedStart - originDate.getTime()) / totalMs) * trackTotalPx;
+                    const widthPx = Math.max(40, ((clampedEnd - clampedStart) / totalMs) * trackTotalPx);
+
+                    barsHtml += '<div class="timeline-bar ' + bar.cls + '" data-ridx="' + item.rIdx + '" data-bidx="' + item.bIdx + '" style="left: ' + leftPx.toFixed(1) + 'px; width: ' + widthPx.toFixed(1) + 'px;" title="' + bar.label + ' (' + bar.start + ' to ' + bar.end + ')">' + bar.label + '</div>';
+                });
 
                 rowsHtml +=
                     '<div class="timeline-row">' +
-                        '<div class="timeline-field-cell">' +
-                            '<div class="timeline-field-name">' + item.name + '</div>' +
-                            '<div class="timeline-field-meta">' + item.meta + '</div>' +
-                        '</div>' +
+                        renderPhaseCellHtml(entry.row) +
                         '<div class="timeline-track-cell">' +
                             monthBgCells +
-                            '<span class="cw-badge ' + item.badgeCls + '" style="left: ' + Math.max(8, leftPx - 122).toFixed(1) + 'px;">' + item.badge + '</span>' +
-                            '<div class="timeline-bar ' + item.barCls + '" style="left: ' + leftPx.toFixed(1) + 'px; width: ' + widthPx.toFixed(1) + 'px;">' + item.label + '</div>' +
+                            barsHtml +
                         '</div>' +
                     '</div>';
             });
 
             cwBodyEl.innerHTML = rowsHtml;
+            if (!cwBodyEl.dataset.vcoBound) {
+                cwBodyEl.dataset.vcoBound = '1';
+                cwBodyEl.addEventListener('click', function (e) {
+                    const el = e.target.closest('.timeline-bar');
+                    if (!el) return;
+                    const rIdx = parseInt(el.getAttribute('data-ridx'), 10);
+                    const bIdx = parseInt(el.getAttribute('data-bidx'), 10);
+                    if (!isNaN(rIdx) && !isNaN(bIdx) && sampleSchedule[rIdx] && sampleSchedule[rIdx].bars[bIdx]) {
+                        openViewCropOpModal(sampleSchedule[rIdx].bars[bIdx]);
+                    }
+                });
+            }
+            if (cwFooter) {
+                cwFooter.textContent = 'Showing ' + critCount + (critCount === 1 ? ' Critical Window' : ' Critical Windows') + ' • Non-critical routine phases hidden';
+            }
         }
 
         scrollEl.addEventListener('scroll', updateVisibleRangeLabel);
@@ -1121,5 +1412,48 @@
         renderCriticalWindows();
     })();
 </script>
+
+<!-- Read-Only View Scheduled Operation Modal -->
+<div class="modal fade" id="viewCropOpModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="background-color: var(--theme-white); color: var(--theme-black); border: 1px solid var(--theme-gray-border); border-radius: 12px;">
+            <div class="modal-header py-2 px-3" style="border-color: var(--theme-gray-border);">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i class="ph-fill ph-calendar-check" style="color: var(--theme-green); font-size: 18px;"></i>
+                    <span>Scheduled Operation Details</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="vco-section-title">Operation Details</div>
+                <div class="vco-grid">
+                    <div class="vco-item"><span class="vco-label">Operation Type</span><span class="vco-value" id="vcoOpType">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Operation Name</span><span class="vco-value" id="vcoOpName">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Target Start Date</span><span class="vco-value" id="vcoStartDate">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Duration</span><span class="vco-value" id="vcoDuration">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Assigned To</span><span class="vco-value" id="vcoAssignedTo">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Priority / Status</span><span class="vco-value"><span id="vcoPriority">—</span> &bull; <span id="vcoStatus">—</span></span></div>
+                </div>
+
+                <div class="vco-section-title">Field Parcel</div>
+                <div class="vco-grid">
+                    <div class="vco-item"><span class="vco-label">Farm</span><span class="vco-value" id="vcoFarmName">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Field</span><span class="vco-value" id="vcoFieldNum">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Area</span><span class="vco-value" id="vcoFieldArea">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Variety</span><span class="vco-value" id="vcoVariety">—</span></div>
+                </div>
+
+                <div class="vco-section-title">Resource &amp; Cost Estimates</div>
+                <div class="vco-grid mb-0">
+                    <div class="vco-item"><span class="vco-label">Required Labor</span><span class="vco-value" id="vcoLabor">—</span></div>
+                    <div class="vco-item"><span class="vco-label">Estimated Cost</span><span class="vco-value" style="color: var(--theme-green);" id="vcoCost">—</span></div>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3" style="border-color: var(--theme-gray-border);">
+                <button type="button" class="btn-cancel" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <?php include __DIR__ . '/modal/schedule-operation.php'; ?>

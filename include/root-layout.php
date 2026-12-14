@@ -31,6 +31,7 @@
     </div>
 
     <?php include($_SERVER["DOCUMENT_ROOT"] . '/' . $webRoot . '/include/components/view-image.php'); ?>
+    <?php include($_SERVER["DOCUMENT_ROOT"] . '/' . $webRoot . '/include/components/stock-alert.php'); ?>
     <?php include($_SERVER["DOCUMENT_ROOT"] . '/' . $webRoot . '/include/general-js.php'); ?>
 
 </body>

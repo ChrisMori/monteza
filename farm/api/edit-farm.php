@@ -21,7 +21,7 @@ $stmtUser->execute([':userId' => $userId]);
 $userRow  = $stmtUser->fetch(PDO::FETCH_ASSOC);
 $clientId = isset($userRow['clientId']) && $userRow['clientId'] !== null ? (int) $userRow['clientId'] : 0;
 
-$farmId        = (int) ($_POST['farmId'] ?? 0);
+$fieldId        = (int) ($_POST['fieldId'] ?? 0);
 $farmName      = trim($_POST['farmName'] ?? '');
 $fieldNum      = trim($_POST['fieldNum'] ?? '');
 $fieldLocation = trim($_POST['fieldLocation'] ?? '') ?: null;
@@ -57,9 +57,20 @@ if ($customVar !== '') {
         }
     } catch (PDOException $e) {}
 }
-$cropStageRaw  = trim($_POST['customCropStage'] ?? '') !== '' ? trim($_POST['customCropStage']) : trim($_POST['cropStage'] ?? '');
+$customStage   = trim($_POST['customCropStage'] ?? '');
+$cropStageRaw  = $customStage !== '' ? $customStage : trim($_POST['cropStage'] ?? '');
 if ($cropStageRaw === '__other__') {
     $cropStageRaw = '';
+}
+if ($customStage !== '') {
+    try {
+        $stmtChkSt = $conn->prepare("SELECT cropStageId FROM tblCropStage WHERE cropStageName = :name AND (isDefault = 1 OR clientId = :cid) AND isDeleted = 0 LIMIT 1");
+        $stmtChkSt->execute([':name' => $customStage, ':cid' => $clientId]);
+        if (!$stmtChkSt->fetch(PDO::FETCH_ASSOC)) {
+            $stmtInsSt = $conn->prepare("INSERT INTO tblCropStage (clientId, cropStageName, isDefault, addedBy) VALUES (:cid, :name, 0, :uid)");
+            $stmtInsSt->execute([':cid' => $clientId, ':name' => $customStage, ':uid' => $userId]);
+        }
+    } catch (PDOException $e) {}
 }
 $ratoonRaw     = trim($_POST['customRatoon'] ?? '') !== '' ? trim($_POST['customRatoon']) : trim($_POST['ratoonType'] ?? '');
 if ($ratoonRaw === '__other__') {
@@ -77,7 +88,7 @@ $cropStageJson = json_encode([
     'cropYear' => $cropYearRaw !== '' ? $cropYearRaw : null
 ]);
 
-$farmManager        = trim($_POST['farmManager'] ?? '') ?: null;
+$fieldManager       = trim($_POST['fieldManager'] ?? $_POST['farmManager'] ?? '') ?: null;
 $soilType           = trim($_POST['soilType'] ?? '') ?: null;
 $customSoil         = trim($_POST['customSoilType'] ?? '');
 if ($customSoil !== '') {
@@ -116,7 +127,7 @@ $farmLat            = ($_POST['farmLat'] ?? '') !== '' ? (float) $_POST['farmLat
 $farmLong           = ($_POST['farmLong'] ?? '') !== '' ? (float) $_POST['farmLong'] : null;
 $remarksObservation = trim($_POST['remarksObservation'] ?? '') ?: null;
 
-if ($farmId <= 0 || $farmName === '' || $fieldNum === '') {
+if ($fieldId <= 0 || $farmName === '' || $fieldNum === '') {
     echo json_encode(['status' => 'warning', 'message' => 'Valid Farm ID, Farm Name, and Field No. are required.']);
     exit;
 }
@@ -158,12 +169,12 @@ if (isset($_POST['existingAttachments'])) {
 $oldAttachments = [];
 $stmtOldAtt = $conn->prepare("
     SELECT d.farmAttachments
-    FROM tblFarmDetails d
-    INNER JOIN tblFarm f ON f.farmId = d.farmId
-    WHERE f.farmId = :farmId AND f.clientId = :clientId AND f.isDeleted = 0
+    FROM tblFieldDetails d
+    INNER JOIN tblField f ON f.fieldId = d.fieldId
+    WHERE f.fieldId = :fieldId AND f.clientId = :clientId AND f.isDeleted = 0
     LIMIT 1
 ");
-$stmtOldAtt->execute([':farmId' => $farmId, ':clientId' => $clientId]);
+$stmtOldAtt->execute([':fieldId' => $fieldId, ':clientId' => $clientId]);
 $oldAttRaw = $stmtOldAtt->fetchColumn();
 if ($oldAttRaw) {
     $decodedOld = json_decode($oldAttRaw, true);
@@ -181,7 +192,7 @@ try {
     $conn->beginTransaction();
 
     $stmtFarm = $conn->prepare("
-        UPDATE tblFarm
+        UPDATE tblField
         SET farmName = :farmName,
             fieldNum = :fieldNum,
             fieldLocation = :fieldLocation,
@@ -195,7 +206,7 @@ try {
             fieldStatus = :fieldStatus,
             modifiedBy = :modifiedBy,
             dateModified = NOW()
-        WHERE farmId = :farmId AND clientId = :clientId AND isDeleted = 0
+        WHERE fieldId = :fieldId AND clientId = :clientId AND isDeleted = 0
     ");
 
     $stmtFarm->execute([
@@ -211,30 +222,30 @@ try {
         ':newPlant'             => $newPlant,
         ':fieldStatus'   => $fieldStatus,
         ':modifiedBy'    => $userId,
-        ':farmId'        => $farmId,
+        ':fieldId'        => $fieldId,
         ':clientId'      => $clientId
     ]);
 
     $stmtDet = $conn->prepare("
-        UPDATE tblFarmDetails
-        SET farmManager = :farmManager,
+        UPDATE tblFieldDetails
+        SET fieldManager = :fieldManager,
             soilType = :soilType,
             IrrigationStatus = :IrrigationStatus,
             farmLong = :farmLong,
             farmLat = :farmLat,
             farmAttachments = :farmAttachments,
             remarksObservation = :remarksObservation
-        WHERE farmId = :farmId
+        WHERE fieldId = :fieldId
     ");
     $stmtDet->execute([
-        ':farmManager'        => $farmManager,
+        ':fieldManager'       => $fieldManager,
         ':soilType'           => $soilType,
         ':IrrigationStatus'   => $irrigationStatus,
         ':farmLong'           => $farmLong,
         ':farmLat'            => $farmLat,
         ':farmAttachments'    => $farmAttachmentsJson,
         ':remarksObservation' => $remarksObservation,
-        ':farmId'             => $farmId
+        ':fieldId'             => $fieldId
     ]);
 
     $conn->commit();

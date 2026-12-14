@@ -386,6 +386,11 @@
 
             $sel.select2(cfg);
 
+            // Preserve [Input Others] (<) state if already active when re-initialized
+            if (!$row.hasClass('d-none')) {
+                $wrap.find('.select2-container').addClass('d-none');
+            }
+
             $sel.off('change.s2other select2:select.s2other').on('change.s2other select2:select.s2other', function () {
                 if ($sel.val() === '__other__') {
                     $wrap.find('.select2-container').addClass('d-none');
@@ -394,6 +399,46 @@
                 }
             });
         });
+    };
+
+    window.setSelect2OthersValue = function (selectorOrEl, value) {
+        if (!window.jQuery) return;
+        const $sel = $(selectorOrEl);
+        if (!$sel.length) return;
+        const valStr = value == null ? '' : String(value).trim();
+        const $wrap = $sel.closest('.s2-other-wrap');
+        const $row  = $wrap.find('.s2-other-input-row');
+        const $inp  = $row.find('.s2-other-input');
+
+        if (!valStr) {
+            if ($row.length) {
+                $row.addClass('d-none');
+                $inp.val('');
+                $wrap.find('.select2-container').removeClass('d-none');
+            }
+            $sel.val('').trigger('change.select2');
+            return;
+        }
+
+        const hasOption = $sel.find('option').toArray().some(function (o) {
+            return o.value !== '' && o.value !== '__other__' && o.value === valStr;
+        });
+
+        if (hasOption) {
+            if ($row.length) {
+                $row.addClass('d-none');
+                $inp.val('');
+                $wrap.find('.select2-container').removeClass('d-none');
+            }
+            $sel.val(valStr).trigger('change.select2');
+        } else if ($row.length) {
+            $sel.val('__other__').trigger('change.select2');
+            $wrap.find('.select2-container').addClass('d-none');
+            $row.removeClass('d-none');
+            $inp.val(valStr);
+        } else {
+            $sel.val(valStr).trigger('change.select2');
+        }
     };
 
     window.resetSelect2Others = function (root) {

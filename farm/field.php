@@ -9,7 +9,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
         $stmtFields = $conn->prepare("
             SELECT
-                f.farmId,
+                f.fieldId,
                 f.farmName,
                 f.fieldNum,
                 f.fieldLocation,
@@ -23,18 +23,18 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 f.newPlant,
                 f.fieldStatus,
                 f.mapVertex,
-                d.farmManager,
+                d.fieldManager,
                 d.soilType,
                 d.IrrigationStatus,
                 d.farmLat,
                 d.farmLong,
                 d.farmAttachments,
                 d.remarksObservation
-            FROM tblFarm f
-            LEFT JOIN tblFarmDetails d ON d.farmId = f.farmId
+            FROM tblField f
+            LEFT JOIN tblFieldDetails d ON d.fieldId = f.fieldId
             LEFT JOIN tblCropType ct ON ct.cropTypeId = f.cropTypeId
             WHERE f.clientId = :clientId AND f.isDeleted = 0
-            ORDER BY f.farmId DESC
+            ORDER BY f.fieldId DESC
         ");
         $stmtFields->execute([':clientId' => $fieldClientId]);
         $fieldRows = $stmtFields->fetchAll(PDO::FETCH_ASSOC);
@@ -786,9 +786,9 @@ $kpiAvgLkg   = $kpiLkgCount > 0 ? ($kpiLkgSum / $kpiLkgCount) : 0.0;
                                 <div class="action-dropdown">
                                     <button type="button" class="action-circle-btn" aria-label="Actions"><i class="ph ph-dots-three"></i></button>
                                     <div class="action-menu">
-                                        <button type="button" class="action-menu-item js-view-field" data-farm-id="<?php echo (int) $row['farmId']; ?>"><i class="ph ph-eye"></i><span>View</span></button>
-                                        <button type="button" class="action-menu-item js-edit-field" data-farm-id="<?php echo (int) $row['farmId']; ?>"><i class="ph ph-pencil-simple"></i><span>Edit</span></button>
-                                        <button type="button" class="action-menu-item delete js-delete-field" data-farm-id="<?php echo (int) $row['farmId']; ?>" data-farm-name="<?php echo htmlspecialchars($row['farmName'] ?? ''); ?>" data-field-num="<?php echo htmlspecialchars($row['fieldNum'] ?? ''); ?>"><i class="ph ph-trash"></i><span>Delete</span></button>
+                                        <button type="button" class="action-menu-item js-view-field" data-farm-id="<?php echo (int) $row['fieldId']; ?>"><i class="ph ph-eye"></i><span>View</span></button>
+                                        <button type="button" class="action-menu-item js-edit-field" data-farm-id="<?php echo (int) $row['fieldId']; ?>"><i class="ph ph-pencil-simple"></i><span>Edit</span></button>
+                                        <button type="button" class="action-menu-item delete js-delete-field" data-farm-id="<?php echo (int) $row['fieldId']; ?>" data-farm-name="<?php echo htmlspecialchars($row['farmName'] ?? ''); ?>" data-field-num="<?php echo htmlspecialchars($row['fieldNum'] ?? ''); ?>"><i class="ph ph-trash"></i><span>Delete</span></button>
                                     </div>
                                 </div>
                             </td>
@@ -890,9 +890,9 @@ $kpiAvgLkg   = $kpiLkgCount > 0 ? ($kpiLkgSum / $kpiLkgCount) : 0.0;
                             '<div class="action-dropdown">' +
                                 '<button type="button" class="action-circle-btn" aria-label="Actions"><i class="ph ph-dots-three"></i></button>' +
                                 '<div class="action-menu">' +
-                                    '<button type="button" class="action-menu-item js-view-field" data-farm-id="' + row.farmId + '"><i class="ph ph-eye"></i><span>View</span></button>' +
-                                    '<button type="button" class="action-menu-item js-edit-field" data-farm-id="' + row.farmId + '"><i class="ph ph-pencil-simple"></i><span>Edit</span></button>' +
-                                    '<button type="button" class="action-menu-item delete js-delete-field" data-farm-id="' + row.farmId + '" data-farm-name="' + escHtml(row.farmName || '') + '" data-field-num="' + escHtml(row.fieldNum || '') + '"><i class="ph ph-trash"></i><span>Delete</span></button>' +
+                                    '<button type="button" class="action-menu-item js-view-field" data-farm-id="' + row.fieldId + '"><i class="ph ph-eye"></i><span>View</span></button>' +
+                                    '<button type="button" class="action-menu-item js-edit-field" data-farm-id="' + row.fieldId + '"><i class="ph ph-pencil-simple"></i><span>Edit</span></button>' +
+                                    '<button type="button" class="action-menu-item delete js-delete-field" data-farm-id="' + row.fieldId + '" data-farm-name="' + escHtml(row.farmName || '') + '" data-field-num="' + escHtml(row.fieldNum || '') + '"><i class="ph ph-trash"></i><span>Delete</span></button>' +
                                 '</div>' +
                             '</div>' +
                         '</td>' +
@@ -942,7 +942,7 @@ $kpiAvgLkg   = $kpiLkgCount > 0 ? ($kpiLkgSum / $kpiLkgCount) : 0.0;
             if (viewBtn) {
                 closeAllActionMenus();
                 const id = viewBtn.getAttribute('data-farm-id');
-                const field = fieldRowsData.find(function (r) { return String(r.farmId) === String(id); });
+                const field = fieldRowsData.find(function (r) { return String(r.fieldId) === String(id); });
                 if (field && typeof window.openViewFieldModal === 'function') {
                     window.openViewFieldModal(field);
                 }
@@ -953,7 +953,7 @@ $kpiAvgLkg   = $kpiLkgCount > 0 ? ($kpiLkgSum / $kpiLkgCount) : 0.0;
             if (editBtn) {
                 closeAllActionMenus();
                 const id = editBtn.getAttribute('data-farm-id');
-                const field = fieldRowsData.find(function (r) { return String(r.farmId) === String(id); });
+                const field = fieldRowsData.find(function (r) { return String(r.fieldId) === String(id); });
                 if (field && typeof window.openEditFieldModal === 'function') {
                     window.openEditFieldModal(field);
                 }
@@ -980,7 +980,7 @@ $kpiAvgLkg   = $kpiLkgCount > 0 ? ($kpiLkgSum / $kpiLkgCount) : 0.0;
                 }).then(function (result) {
                     if (!result.isConfirmed) return;
                     const fd = new FormData();
-                    fd.append('farmId', id);
+                    fd.append('fieldId', id);
 
                     fetch('<?php echo WEB_ROOT; ?>farm/api/delete-farm.php', {
                         method: 'POST',

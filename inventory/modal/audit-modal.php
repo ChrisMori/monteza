@@ -231,7 +231,7 @@
                     $sel.append(
                         $('<option></option>')
                             .val(fm.farmId)
-                            .text((fm.farmName || 'Farm') + (fm.fieldNum ? ' (' + fm.fieldNum + ')' : ''))
+                            .text(fm.farmName || 'Farm')
                     );
                 });
             }
@@ -271,7 +271,7 @@
                         : Number(item.quantity || 0).toLocaleString();
                     const locTxt = item.locationType === 'bodega'
                         ? (item.bodegaName || 'Bodega')
-                        : (item.farmName ? (item.farmName + (item.fieldNum ? ' (' + item.fieldNum + ')' : '')) : 'Farm');
+                        : (item.farmName || 'Farm');
                     $grp.append(
                         $('<option></option>')
                             .val(item.inventoryId)

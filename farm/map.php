@@ -11,7 +11,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
         $stmtMap = $conn->prepare("
             SELECT
-                f.farmId,
+                f.fieldId,
                 f.farmName,
                 f.fieldNum,
                 f.fieldLocation,
@@ -23,16 +23,16 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 f.newPlant,
                 f.fieldStatus,
                 f.mapVertex,
-                d.farmManager,
+                d.fieldManager,
                 d.soilType,
                 d.IrrigationStatus,
                 d.farmLat,
                 d.farmLong,
                 d.farmAttachments
-            FROM tblFarm f
-            LEFT JOIN tblFarmDetails d ON d.farmId = f.farmId
+            FROM tblField f
+            LEFT JOIN tblFieldDetails d ON d.fieldId = f.fieldId
             WHERE f.clientId = :clientId AND f.isDeleted = 0
-            ORDER BY f.farmId DESC
+            ORDER BY f.fieldId DESC
         ");
         $stmtMap->execute([':clientId' => $mapClientId]);
         $mapFields = $stmtMap->fetchAll(PDO::FETCH_ASSOC);
@@ -276,6 +276,165 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         padding-bottom: 12px;
         margin-bottom: 4px;
         border-bottom: 1px solid var(--theme-gray-border);
+    }
+
+    .map-insp-back-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--theme-gray-border);
+        background-color: var(--theme-gray-bg);
+        color: var(--theme-black);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+
+    .map-insp-back-btn:hover {
+        border-color: var(--theme-green);
+        color: var(--theme-green);
+        background-color: var(--theme-green-light);
+    }
+
+    .map-list-wrap {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+    }
+
+    .map-list-header {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--theme-green);
+        padding-bottom: 8px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid var(--theme-gray-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .map-list-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding-right: 2px;
+    }
+
+    .map-farm-group {
+        margin-bottom: 12px;
+    }
+
+    .map-farm-group-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--theme-black);
+        padding: 4px 6px 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .map-farm-thumb {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        overflow: hidden;
+        flex-shrink: 0;
+        position: relative;
+        background-color: var(--theme-gray-bg);
+        border: 1px solid var(--theme-gray-border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--theme-gray-text);
+        font-size: 13px;
+    }
+
+    .map-farm-thumb img,
+    .map-field-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .map-thumb-pin {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: var(--theme-green);
+        border: 1.5px solid #FFFFFF;
+        box-shadow: 0 0 0 2px rgba(60, 134, 90, 0.35);
+    }
+
+    .map-field-thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 7px;
+        overflow: hidden;
+        flex-shrink: 0;
+        position: relative;
+        background-color: var(--theme-gray-bg);
+        border: 1px solid var(--theme-green);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .map-field-thumb .leaflet-container {
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        background: var(--theme-gray-bg);
+    }
+
+    .map-field-thumb.empty {
+        background-color: var(--theme-gray-bg);
+        border: 1px dashed var(--theme-gray-border);
+        color: var(--theme-gray-text);
+        opacity: 0.65;
+        font-size: 15px;
+    }
+
+    .map-field-list-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px 8px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.14s ease, border-color 0.14s ease;
+        border: 1px solid transparent;
+        margin-bottom: 3px;
+    }
+
+    .map-field-list-item:hover {
+        background-color: var(--theme-gray-bg);
+        border-color: var(--theme-gray-border);
+    }
+
+    .map-field-list-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--theme-black);
+    }
+
+    .map-field-list-meta {
+        font-size: 11px;
+        color: var(--theme-gray-text);
     }
 
     .map-side-field-title {
@@ -751,7 +910,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                     <option value="all" selected>Farm: All</option>
                     <?php foreach ($mapFields as $mf): ?>
                         <option
-                            value="<?php echo (int) $mf['farmId']; ?>"
+                            value="<?php echo (int) $mf['fieldId']; ?>"
                             data-farm-name="<?php echo htmlspecialchars($mf['farmName'] ?? ''); ?>"
                             data-field-num="<?php echo htmlspecialchars($mf['fieldNum'] ?? ''); ?>"
                         ><?php echo htmlspecialchars(($mf['farmName'] ?: 'Farm') . (!empty($mf['fieldNum']) ? ' [' . $mf['fieldNum'] . ']' : '')); ?></option>
@@ -801,16 +960,24 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
     <!-- Right Column: Selected Field Inspector -->
     <div class="col-lg-3 h-100">
         <div class="map-side-card">
-            <div id="mapInspectorEmpty" class="map-empty-inspector">
-                <i class="ph ph-map-pin-area"></i>
-                <span style="font-size: 12.5px;">Select a farm or search a field to view parcel details.</span>
+            <div id="mapInspectorEmpty" class="map-list-wrap">
+                <div class="map-list-header">
+                    <span>Farms &amp; Fields</span>
+                    <span id="mapListCount" style="font-size: 11px; color: var(--theme-gray-text); font-weight: 600;"></span>
+                </div>
+                <div id="mapInspectorList" class="map-list-scroll"></div>
             </div>
 
             <div id="mapInspectorBody" class="d-none d-flex flex-column h-100">
                 <div class="map-side-header">
-                    <div>
-                        <div class="map-side-field-title" id="inspFieldNum">—</div>
-                        <div class="map-side-farm-name" id="inspFarmName">—</div>
+                    <div class="d-flex align-items-center gap-2" style="min-width: 0;">
+                        <button type="button" class="map-insp-back-btn" id="btnInspectorBack" title="Back to list">
+                            <i class="ph ph-arrow-left"></i>
+                        </button>
+                        <div style="min-width: 0;">
+                            <div class="map-side-field-title text-truncate" id="inspFieldNum">—</div>
+                            <div class="map-side-farm-name text-truncate" id="inspFarmName">—</div>
+                        </div>
                     </div>
                     <span class="map-status-pill" id="inspStatus">Active</span>
                 </div>
@@ -1075,7 +1242,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             document.getElementById('inspArea').textContent = field.fieldArea ? (Number(field.fieldArea).toFixed(1) + ' Hectares') : '—';
             document.getElementById('inspVariety').textContent = field.fieldVariety || '—';
             document.getElementById('inspStage').textContent = getStageLabel(field);
-            document.getElementById('inspManager').textContent = field.farmManager || '—';
+            document.getElementById('inspManager').textContent = field.fieldManager || '—';
             document.getElementById('inspYield').textContent = field.farmYield ? (Number(field.farmYield).toFixed(1) + ' TC/ha') : '—';
             document.getElementById('inspCoords').textContent = (field.farmLat && field.farmLong)
                 ? (Number(field.farmLat).toFixed(4) + '° N, ' + Number(field.farmLong).toFixed(4) + '° E')
@@ -1094,14 +1261,14 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             }
         }
 
-        function focusFarm(farmIdVal) {
-            if (!farmIdVal || farmIdVal === 'all') {
+        function focusFarm(fieldIdVal) {
+            if (!fieldIdVal || fieldIdVal === 'all') {
                 map.flyTo([10.6765, 122.9509], 11, { duration: 1.0 });
                 if (typeof renderAllFieldClusters === 'function') renderAllFieldClusters();
                 return;
             }
             const match = fieldsData.find(function (f) {
-                return String(f.farmId) === String(farmIdVal);
+                return String(f.fieldId) === String(fieldIdVal);
             });
             if (match) {
                 const info = typeof getFieldCoords === 'function' ? getFieldCoords(match) : null;
@@ -1117,6 +1284,154 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 showInspector(match);
             }
         }
+
+        function latLngToSatTile(lat, lng, z) {
+            const latRad = lat * Math.PI / 180;
+            const n = Math.pow(2, z);
+            const x = Math.floor((lng + 180) / 360 * n);
+            const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+            return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
+        }
+
+        let inspectorMiniMaps = [];
+
+        function renderInspectorList() {
+            const listEl = document.getElementById('mapInspectorList');
+            const countEl = document.getElementById('mapListCount');
+            if (!listEl) return;
+
+            inspectorMiniMaps.forEach(function (m) {
+                try { m.remove(); } catch (e) {}
+            });
+            inspectorMiniMaps = [];
+
+            if (countEl) {
+                countEl.textContent = fieldsData.length + (fieldsData.length === 1 ? ' field' : ' fields');
+            }
+
+            if (!fieldsData.length) {
+                listEl.innerHTML = '<div class="map-empty-inspector"><i class="ph ph-map-pin-area"></i><span style="font-size: 12.5px;">No fields added yet.</span></div>';
+                return;
+            }
+
+            const grouped = {};
+            fieldsData.forEach(function (f) {
+                const farm = (f.farmName && f.farmName.trim()) ? f.farmName.trim() : 'Unassigned Farm';
+                if (!grouped[farm]) grouped[farm] = [];
+                grouped[farm].push(f);
+            });
+
+            const polyTargets = [];
+
+            listEl.innerHTML = Object.keys(grouped).sort().map(function (farmName) {
+                const groupFields = grouped[farmName];
+                // Pick coordinates for Farm thumbnail from first field in group that has lat/lng or vertex
+                let farmLat = NaN, farmLng = NaN;
+                for (let i = 0; i < groupFields.length; i++) {
+                    const gf = groupFields[i];
+                    const lt = parseFloat(gf.farmLat), lg = parseFloat(gf.farmLong);
+                    if (!isNaN(lt) && !isNaN(lg)) { farmLat = lt; farmLng = lg; break; }
+                    try {
+                        const v = gf.mapVertex ? JSON.parse(gf.mapVertex) : [];
+                        if (Array.isArray(v) && v.length >= 3) { farmLat = v[0][0]; farmLng = v[0][1]; break; }
+                    } catch (e) {}
+                }
+                const farmThumbHtml = (!isNaN(farmLat) && !isNaN(farmLng))
+                    ? '<span class="map-farm-thumb"><img src="' + latLngToSatTile(farmLat, farmLng, 13) + '" alt="" loading="lazy"><span class="map-thumb-pin"></span></span>'
+                    : '<span class="map-farm-thumb"><i class="ph ph-map-pin"></i></span>';
+
+                const itemsHtml = groupFields.map(function (f) {
+                    const areaTxt = f.fieldArea ? (Number(f.fieldArea).toFixed(1) + ' ha') : '—';
+                    const stageTxt = getStageLabel(f);
+
+                    let verts = [];
+                    try {
+                        const parsed = f.mapVertex ? JSON.parse(f.mapVertex) : [];
+                        if (Array.isArray(parsed) && parsed.length >= 3) verts = parsed;
+                    } catch (e) {}
+
+                    let fieldThumbHtml = '<span class="map-field-thumb empty" title="No boundary plotted"><i class="ph ph-polygon"></i></span>';
+                    if (verts.length >= 3) {
+                        const thumbId = 'inspListMap_' + f.fieldId;
+                        polyTargets.push({ id: thumbId, verts: verts });
+                        fieldThumbHtml = '<span class="map-field-thumb" id="' + thumbId + '" title="Boundary plotted"></span>';
+                    }
+
+                    return (
+                        '<div class="map-field-list-item" data-field-id="' + f.fieldId + '">' +
+                            '<div class="d-flex align-items-center gap-2" style="min-width:0; flex:1;">' +
+                                fieldThumbHtml +
+                                '<div style="min-width:0;">' +
+                                    '<div class="map-field-list-name text-truncate">Field ' + String(f.fieldNum || '—').replace(/</g, '&lt;') + '</div>' +
+                                    '<div class="map-field-list-meta text-truncate">' + areaTxt + (stageTxt && stageTxt !== '—' ? ' &bull; ' + String(stageTxt).replace(/</g, '&lt;') : '') + '</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<i class="ph ph-caret-right" style="font-size: 13px; color: var(--theme-gray-text); flex-shrink:0;"></i>' +
+                        '</div>'
+                    );
+                }).join('');
+
+                return (
+                    '<div class="map-farm-group">' +
+                        '<div class="map-farm-group-title">' +
+                            farmThumbHtml +
+                            '<span class="text-truncate">' + farmName.replace(/</g, '&lt;') + '</span>' +
+                        '</div>' +
+                        itemsHtml +
+                    '</div>'
+                );
+            }).join('');
+
+            if (typeof L !== 'undefined' && polyTargets.length) {
+                polyTargets.forEach(function (t) {
+                    const el = document.getElementById(t.id);
+                    if (!el) return;
+                    const mini = L.map(el, {
+                        zoomControl: false,
+                        attributionControl: false,
+                        dragging: false,
+                        scrollWheelZoom: false,
+                        doubleClickZoom: false,
+                        boxZoom: false,
+                        keyboard: false,
+                        touchZoom: false
+                    });
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        maxNativeZoom: 17,
+                        maxZoom: 20
+                    }).addTo(mini);
+                    const poly = L.polygon(t.verts, {
+                        color: '#22D3EE',
+                        weight: 1.5,
+                        fillColor: '#3C865A',
+                        fillOpacity: 0.45
+                    }).addTo(mini);
+                    mini.fitBounds(poly.getBounds(), { padding: [4, 4], maxZoom: 17 });
+                    inspectorMiniMaps.push(mini);
+                });
+            }
+
+            listEl.querySelectorAll('.map-field-list-item').forEach(function (item) {
+                item.addEventListener('click', function () {
+                    const fid = this.getAttribute('data-field-id');
+                    if (fid) focusFarm(fid);
+                });
+            });
+        }
+
+        const btnInspectorBack = document.getElementById('btnInspectorBack');
+        if (btnInspectorBack) {
+            btnInspectorBack.addEventListener('click', function () {
+                document.getElementById('mapInspectorBody').classList.add('d-none');
+                document.getElementById('mapInspectorEmpty').classList.remove('d-none');
+                selectedField = null;
+                setTimeout(function () {
+                    inspectorMiniMaps.forEach(function (m) { m.invalidateSize(); });
+                }, 60);
+            });
+        }
+
+        renderInspectorList();
 
         document.getElementById('mapSearchField').addEventListener('input', function () {
             const q = this.value.trim().toLowerCase();
@@ -1134,8 +1449,6 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 showInspector(match);
             }
         });
-
-        // ===== INTERACTIVE PARCEL BOUNDARY EDITOR (CLIENT-SIDE PREVIEW) =====
         let isEditingBoundary = false;
         let currentTool = 'add'; // 'adjust' | 'add' | 'delete' | 'measure'
         let boundaryCoords = []; // array of [lat, lng]
@@ -1222,7 +1535,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         function findCollidingField(candidateCoords) {
             for (let i = 0; i < fieldsData.length; i++) {
                 const f = fieldsData[i];
-                if (activeField && String(f.farmId) === String(activeField.farmId)) continue;
+                if (activeField && String(f.fieldId) === String(activeField.fieldId)) continue;
                 const info = typeof getFieldCoords === 'function' ? getFieldCoords(f) : null;
                 if (!info || info.verts.length < 3) continue;
                 if (polygonsCollide(candidateCoords, info.verts)) {
@@ -1478,7 +1791,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             saveBtn.textContent = 'Saving...';
 
             const fd = new FormData();
-            fd.append('farmId', activeField.farmId);
+            fd.append('fieldId', activeField.fieldId);
             fd.append('mapVertex', JSON.stringify(boundaryCoords));
 
             fetch('<?php echo WEB_ROOT; ?>farm/api/save-boundary.php', {
@@ -1568,7 +1881,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             const visibleItems = [];
 
             fieldsData.forEach(function (field) {
-                if (!isEditingBoundary && farmFilter && farmFilter !== 'all' && String(field.farmId) !== String(farmFilter)) return;
+                if (!isEditingBoundary && farmFilter && farmFilter !== 'all' && String(field.fieldId) !== String(farmFilter)) return;
                 const info = getFieldCoords(field);
                 if (!info) return;
                 const pt = map.latLngToLayerPoint(info.center);
@@ -1599,7 +1912,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             clusters.forEach(function (group) {
                 if (group.length > 1) {
                     // Hide activeField's individual center badge if it's part of a colliding cluster
-                    if (activeField && centerLabelMarker && group.some(function (g) { return String(g.field.farmId) === String(activeField.farmId); })) {
+                    if (activeField && centerLabelMarker && group.some(function (g) { return String(g.field.fieldId) === String(activeField.fieldId); })) {
                         map.removeLayer(centerLabelMarker);
                         centerLabelMarker = null;
                     }
@@ -1630,7 +1943,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                             // Exact same position: cycle/open first field or show popup list
                             const html = group.map(function (g) {
                                 const lbl = g.field.fieldNum ? ('Field ' + g.field.fieldNum) : (g.field.farmName || 'Field');
-                                return '<div style="padding:3px 0;"><a href="#" class="js-cluster-pick" data-farm-id="' + g.field.farmId + '" style="font-weight:600;color:#3C865A;text-decoration:none;">' + lbl + '</a>' + (g.field.farmName ? ' <span style="opacity:.7;font-size:11px;">(' + g.field.farmName + ')</span>' : '') + '</div>';
+                                return '<div style="padding:3px 0;"><a href="#" class="js-cluster-pick" data-farm-id="' + g.field.fieldId + '" style="font-weight:600;color:#3C865A;text-decoration:none;">' + lbl + '</a>' + (g.field.farmName ? ' <span style="opacity:.7;font-size:11px;">(' + g.field.farmName + ')</span>' : '') + '</div>';
                             }).join('');
                             marker.bindPopup(html).openPopup();
                             setTimeout(function () {
@@ -1638,7 +1951,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                                     a.addEventListener('click', function (ev) {
                                         ev.preventDefault();
                                         const fid = this.getAttribute('data-farm-id');
-                                        const picked = fieldsData.find(function (f) { return String(f.farmId) === String(fid); });
+                                        const picked = fieldsData.find(function (f) { return String(f.fieldId) === String(fid); });
                                         if (picked) {
                                             map.closePopup();
                                             showInspector(picked);
@@ -1651,7 +1964,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                 } else {
                     const item = group[0];
                     // Skip activeField since renderBoundary() already renders it
-                    if (activeField && String(item.field.farmId) === String(activeField.farmId)) return;
+                    if (activeField && String(item.field.fieldId) === String(activeField.fieldId)) return;
 
                     const fieldLabel = item.field.fieldNum ? ('Field ' + item.field.fieldNum) : 'Field';
                     let tooSmall = true;

@@ -85,7 +85,7 @@ try {
             LEFT JOIN tblEmployeeDetails ed ON ed.employeeId = e.employeeId AND ed.isDeleted = 0
             LEFT JOIN tblDepartment d ON d.departmentId = e.departmentId AND d.isDeleted = 0
             LEFT JOIN tblPosition p ON p.positionId = e.positionId AND p.isDeleted = 0
-            LEFT JOIN tblFarm f ON f.farmId = e.farmId
+            LEFT JOIN tblField f ON f.fieldId = e.farmId
             WHERE e.clientId = :clientId AND e.isDeleted = 0
             ORDER BY e.employeeId DESC
         ");

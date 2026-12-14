@@ -678,7 +678,7 @@
             document.getElementById('frSumLkg').textContent         = field.LKGResult ? (Number(field.LKGResult).toFixed(2) + ' LKG') : '--';
 
             document.getElementById('frSumFarm').textContent       = field.farmName || '—';
-            document.getElementById('frSumManager').textContent    = field.farmManager || '—';
+            document.getElementById('frSumManager').textContent    = field.fieldManager || '—';
             document.getElementById('frSumVariety').textContent    = field.fieldVariety || '—';
             document.getElementById('frSumPlanted').textContent    = field.datePlanted || '—';
             document.getElementById('frSumHarvested').textContent  = field.dateHarvested || '—';

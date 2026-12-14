@@ -44,7 +44,6 @@ if ($method === 'GET') {
                 i.extraDetails,
                 i.dateAdded,
                 f.farmName,
-                f.fieldNum,
                 b.bodegaName
             FROM tblInventory i
             LEFT JOIN tblFarm f ON i.locationType = 'farm' AND f.farmId = i.mainId

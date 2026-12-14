@@ -311,7 +311,7 @@
                     </div>
                     <div class="vf-grid">
                         <div class="vf-item">
-                            <span class="vf-label">Farm Manager</span>
+                            <span class="vf-label">Field Manager</span>
                             <span class="vf-value" id="vfFarmManager">—</span>
                         </div>
                         <div class="vf-item">
@@ -543,7 +543,7 @@
             setText('vfDatePlanted', field.datePlanted);
             setText('vfDateHarvested', field.dateHarvested);
 
-            setText('vfFarmManager', field.farmManager);
+            setText('vfFarmManager', field.fieldManager);
             setText('vfSoilType', field.soilType);
             setText('vfIrrigation', field.IrrigationStatus || 'None');
             setText('vfYield', field.farmYield !== null && field.farmYield !== '' ? Number(field.farmYield).toFixed(2) + ' TC/ha' : '');

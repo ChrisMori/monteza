@@ -21,10 +21,10 @@ $stmtUser->execute([':userId' => $userId]);
 $userRow  = $stmtUser->fetch(PDO::FETCH_ASSOC);
 $clientId = isset($userRow['clientId']) && $userRow['clientId'] !== null ? (int) $userRow['clientId'] : 0;
 
-$farmId    = (int) ($_POST['farmId'] ?? 0);
+$fieldId    = (int) ($_POST['fieldId'] ?? 0);
 $mapVertex = $_POST['mapVertex'] ?? '[]';
 
-if ($farmId <= 0) {
+if ($fieldId <= 0) {
     echo json_encode(['status' => 'danger', 'message' => 'Invalid farm ID.']);
     exit;
 }
@@ -38,14 +38,14 @@ if (!is_array($decoded)) {
 
 try {
     $stmt = $conn->prepare("
-        UPDATE tblFarm
+        UPDATE tblField
         SET mapVertex = :mapVertex, modifiedBy = :modifiedBy, dateModified = NOW()
-        WHERE farmId = :farmId AND clientId = :clientId AND isDeleted = 0
+        WHERE fieldId = :fieldId AND clientId = :clientId AND isDeleted = 0
     ");
     $stmt->execute([
         ':mapVertex'  => json_encode($decoded),
         ':modifiedBy' => $userId,
-        ':farmId'     => $farmId,
+        ':fieldId'     => $fieldId,
         ':clientId'   => $clientId
     ]);
 

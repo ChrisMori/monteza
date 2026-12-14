@@ -397,6 +397,11 @@ if ($initials === '') {
             <i class="ph ph-package"></i>
             <span>Inventory</span>
         </a>
+
+        <a href="<?php echo WEB_ROOT; ?>field-activity/" class="sidebar-link <?php echo ($activePage === 'Field Activity') ? 'active' : ''; ?>">
+            <i class="ph ph-clipboard-text"></i>
+            <span>Field Activity</span>
+        </a>
     </nav>
 
     <!-- Bottom Footer Actions -->

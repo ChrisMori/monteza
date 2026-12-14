@@ -4,6 +4,8 @@ $farmModalCropTypes = [];
 $farmModalVarieties = [];
 $farmModalSoilTypes = [];
 $farmModalIrrigations = [];
+$farmModalCropStages = [];
+$farmModalFarms = [];
 if (isset($conn) && isset($_SESSION['user_id'])) {
     try {
         $stmtU = $conn->prepare('SELECT clientId FROM tblUser WHERE userId = :uid LIMIT 1');
@@ -69,6 +71,32 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             $farmModalIrrigations = $stmtIrr->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
             $farmModalIrrigations = [];
+        }
+
+        try {
+            $stmtStage = $conn->prepare('
+                SELECT cropStageId, cropStageName
+                FROM tblCropStage
+                WHERE (isDefault = 1 OR clientId = :clientId) AND isDeleted = 0
+                ORDER BY cropStageId ASC
+            ');
+            $stmtStage->execute([':clientId' => $modalClientId]);
+            $farmModalCropStages = $stmtStage->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $farmModalCropStages = [];
+        }
+
+        try {
+            $stmtFarms = $conn->prepare('
+                SELECT farmId, farmName, farmLocation, farmMap
+                FROM tblFarm
+                WHERE clientId = :clientId AND isDeleted = 0
+                ORDER BY farmName ASC
+            ');
+            $stmtFarms->execute([':clientId' => $modalClientId]);
+            $farmModalFarms = $stmtFarms->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $farmModalFarms = [];
         }
     } catch (PDOException $e) {
         $farmModalEmployees = [];
@@ -463,6 +491,125 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         background-color: #111827;
         color: #FFFFFF;
     }
+
+    /* Farm Name Select2 rich option with map thumbnail */
+    .s2-farm-opt {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 2px 0;
+    }
+
+    .s2-farm-thumb {
+        width: 38px;
+        height: 38px;
+        border-radius: 7px;
+        overflow: hidden;
+        flex-shrink: 0;
+        position: relative;
+        background-color: var(--theme-gray-bg);
+        border: 1px solid var(--theme-gray-border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--theme-green);
+        font-size: 16px;
+    }
+
+    .s2-farm-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .s2-farm-pin {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background-color: var(--theme-green);
+        border: 1.5px solid #FFFFFF;
+        box-shadow: 0 0 0 2px rgba(60, 134, 90, 0.35), 0 1px 3px rgba(0, 0, 0, 0.45);
+    }
+
+    .s2-farm-info {
+        min-width: 0;
+        flex: 1;
+        line-height: 1.25;
+    }
+
+    .s2-farm-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--theme-black);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .s2-farm-loc {
+        font-size: 11px;
+        color: var(--theme-gray-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+    }
+
+    .select2-results__option--highlighted .s2-farm-name {
+        color: #FFFFFF;
+    }
+
+    .select2-results__option--highlighted .s2-farm-loc {
+        color: rgba(255, 255, 255, 0.85);
+    }
+
+    .s2-farm-sel {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        max-width: 100%;
+        vertical-align: middle;
+    }
+
+    .s2-farm-sel-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        overflow: hidden;
+        flex-shrink: 0;
+        position: relative;
+        background-color: var(--theme-gray-bg);
+        border: 1px solid var(--theme-gray-border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--theme-green);
+        font-size: 11px;
+    }
+
+    .s2-farm-sel-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .s2-farm-sel-pin {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: var(--theme-green);
+        border: 1px solid #FFFFFF;
+    }
 </style>
 <div class="modal fade" id="addFieldModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="addFieldModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -476,7 +623,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             </div>
 
             <div class="modal-body p-3">
-                <!-- 4-Step Wizard Stepper -->
+                <!-- 3-Step Wizard Stepper -->
                 <div class="wizard-steps" id="fieldWizardSteps">
                     <div class="wizard-step-indicator active" data-step="1">
                         <span class="wizard-step-num">1</span>
@@ -488,16 +635,15 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                     </div>
                     <div class="wizard-step-indicator" data-step="3">
                         <span class="wizard-step-num">3</span>
-                        <span class="wizard-step-label">Farm Location</span>
-                    </div>
-                    <div class="wizard-step-indicator" data-step="4">
-                        <span class="wizard-step-num">4</span>
                         <span class="wizard-step-label">Multimedia &amp; Remarks</span>
                     </div>
                 </div>
 
                 <form id="addFieldForm">
-                    <input type="hidden" id="editFarmId" name="farmId" value="">
+                    <input type="hidden" id="editFarmId" name="fieldId" value="">
+                    <input type="hidden" id="fieldLocation" name="fieldLocation" value="">
+                    <input type="hidden" id="farmLat" name="farmLat" value="">
+                    <input type="hidden" id="farmLong" name="farmLong" value="">
                     <!-- Step 1: Agronomic & ID Fields -->
                     <div class="wizard-pane active" data-step="1">
                         <div class="modal-col-title">Step 1: Agronomic &amp; ID Fields</div>
@@ -513,8 +659,43 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label" for="farmName">Farm Name</label>
-                                <input type="text" class="form-control" id="farmName" name="farmName" placeholder="Enter farm name">
+                                <label class="form-label" for="farmName">Farm</label>
+                                <select class="form-select" id="farmName" name="farmName">
+                                    <option value=""></option>
+                                    <?php
+                                    foreach ($farmModalFarms as $fm):
+                                        $fmLocRaw = trim((string) ($fm['farmLocation'] ?? ''));
+                                        $fmLocShort = '';
+                                        if ($fmLocRaw !== '') {
+                                            $parts = array_values(array_filter(array_map('trim', explode(',', $fmLocRaw))));
+                                            if (count($parts) > 1) {
+                                                $last = end($parts);
+                                                if (count($parts) >= 4 || preg_match('/\b(region|ncr|car|barmm|armm|visayas|mindanao|luzon|calabarzon|mimaropa|soccsksargen)\b/i', $last)) {
+                                                    array_pop($parts);
+                                                }
+                                            }
+                                            // Order as Province, City/Municipality, Barangay
+                                            $fmLocShort = implode(', ', array_reverse($parts));
+                                        }
+                                        $fmLat = '';
+                                        $fmLng = '';
+                                        if (!empty($fm['farmMap'])) {
+                                            $mDec = json_decode($fm['farmMap'], true);
+                                            if (is_array($mDec) && isset($mDec['lat'], $mDec['lng'])) {
+                                                $fmLat = (string) $mDec['lat'];
+                                                $fmLng = (string) $mDec['lng'];
+                                            }
+                                        }
+                                        ?>
+                                        <option
+                                            value="<?php echo htmlspecialchars($fm['farmName']); ?>"
+                                            data-loc="<?php echo htmlspecialchars($fmLocRaw); ?>"
+                                            data-loc-short="<?php echo htmlspecialchars($fmLocShort); ?>"
+                                            data-lat="<?php echo htmlspecialchars($fmLat); ?>"
+                                            data-lng="<?php echo htmlspecialchars($fmLng); ?>"
+                                        ><?php echo htmlspecialchars($fm['farmName']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
 
                             <div class="col-md-6">
@@ -559,11 +740,14 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                                 <label class="form-label" for="cropStage">Crop Stage</label>
                                 <select class="form-select js-select2-others" id="cropStage" name="cropStage" data-other-name="customCropStage" data-other-placeholder="Enter custom crop stage">
                                     <option value="" selected>Select crop stage</option>
-                                    <option value="Germination">Germination</option>
-                                    <option value="Tillering">Tillering</option>
-                                    <option value="Growing">Growing</option>
-                                    <option value="Maturing">Maturing</option>
-                                    <option value="Harvested">Harvested</option>
+                                    <?php
+                                    $stageList = !empty($farmModalCropStages)
+                                        ? array_column($farmModalCropStages, 'cropStageName')
+                                        : ['Germination', 'Tillering', 'Growing', 'Maturing', 'Harvested'];
+                                    foreach ($stageList as $stName):
+                                        ?>
+                                        <option value="<?php echo htmlspecialchars($stName); ?>"><?php echo htmlspecialchars($stName); ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
 
@@ -614,8 +798,8 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                         <div class="modal-col-title">Step 2: Technical Fields</div>
                         <div class="row g-2">
                             <div class="col-12">
-                                <label class="form-label" for="farmManager">Farm Manager</label>
-                                <select class="form-select" id="farmManager" name="farmManager">
+                                <label class="form-label" for="fieldManager">Field Manager</label>
+                                <select class="form-select" id="fieldManager" name="fieldManager">
                                     <option value=""></option>
                                     <?php
                                     $groupedManagers = [];
@@ -678,60 +862,9 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                         </div>
                     </div>
 
-                    <!-- Step 3: Farm Location (Leaflet OpenStreetMap) -->
+                    <!-- Step 3: Multimedia & Remarks -->
                     <div class="wizard-pane" data-step="3">
-                        <input type="hidden" id="fieldLocation" name="fieldLocation">
-                        <input type="hidden" id="farmLat" name="farmLat">
-                        <input type="hidden" id="farmLong" name="farmLong">
-
-                        <div class="row g-2 mb-2">
-                            <div class="col-md-6">
-                                <label class="form-label" for="phRegion">Region</label>
-                                <select class="form-select" id="phRegion">
-                                    <option value=""></option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="phProvince">Province</label>
-                                <select class="form-select" id="phProvince" disabled>
-                                    <option value=""></option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="phCity">City / Municipality</label>
-                                <select class="form-select" id="phCity" disabled>
-                                    <option value=""></option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="phBarangay">Barangay</label>
-                                <select class="form-select" id="phBarangay" disabled>
-                                    <option value=""></option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="map-step-wrap" style="height: 310px;">
-                            <div class="map-layer-toggle">
-                                <button type="button" class="map-layer-btn active" id="btnStreetView">
-                                    <i class="ph ph-map-trifold"></i><span>Street</span>
-                                </button>
-                                <button type="button" class="map-layer-btn" id="btnSatelliteView">
-                                    <i class="ph ph-globe-hemisphere-east"></i><span>Satellite</span>
-                                </button>
-                            </div>
-                            <div id="fieldLocationMap"></div>
-                            <div class="map-floating-note" id="mapFloatingNote">
-                                <i class="ph ph-map-pin"></i>
-                                <span>Click anywhere on the map to pin the farm's exact location.</span>
-                                <span class="map-coords-badge d-none" id="mapCoordsBadge"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Step 4: Multimedia & Remarks -->
-                    <div class="wizard-pane" data-step="4">
-                        <div class="modal-col-title">Step 4: Multimedia &amp; Remarks</div>
+                        <div class="modal-col-title">Step 3: Multimedia &amp; Remarks</div>
                         <div class="row g-2">
                             <div class="col-12 mb-2">
                                 <label class="form-label">Field Attachments <span class="text-muted fw-normal" id="dropzoneCount">(0 / 4)</span></label>
@@ -768,9 +901,9 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
 <script>
     (function () {
-        // 4-Step Add Field Wizard Navigation
+        // 3-Step Add Field Wizard Navigation
         let currentStep = 1;
-        const totalSteps = 4;
+        const totalSteps = 3;
         const indicators = document.querySelectorAll('#fieldWizardSteps .wizard-step-indicator');
         const panes = document.querySelectorAll('#addFieldForm .wizard-pane');
         const prevBtn = document.getElementById('wizardPrevBtn');
@@ -778,307 +911,90 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         const saveBtn = document.getElementById('wizardSaveBtn');
         const modalEl = document.getElementById('addFieldModal');
 
-        // Leaflet OpenStreetMap (Step 3)
-        let fieldMap = null;
-        let fieldMarker = null;
-        let streetLayer = null;
-        let satelliteLayer = null;
-        const latInput = document.getElementById('farmLat');
-        const lngInput = document.getElementById('farmLong');
-        const coordsBadge = document.getElementById('mapCoordsBadge');
-        const btnStreetView = document.getElementById('btnStreetView');
-        const btnSatelliteView = document.getElementById('btnSatelliteView');
-
-        function setFieldPin(lat, lng, zoomLevel) {
-            if (!fieldMap) return;
-            if (!fieldMarker) {
-                fieldMarker = L.marker([lat, lng], { draggable: true }).addTo(fieldMap);
-                fieldMarker.on('dragend', function (ev) {
-                    const pos = ev.target.getLatLng();
-                    updateCoords(pos.lat, pos.lng);
-                });
-            } else {
-                fieldMarker.setLatLng([lat, lng]);
-            }
-            if (zoomLevel) {
-                fieldMap.flyTo([lat, lng], zoomLevel, { duration: 1.0 });
-            }
-            updateCoords(lat, lng);
+        function latLngToEsriTile(lat, lng, z) {
+            const latRad = lat * Math.PI / 180;
+            const n = Math.pow(2, z);
+            const x = Math.floor((lng + 180) / 360 * n);
+            const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+            return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
         }
 
-        // PH Address Cascading Dropdowns (assets/json/ph-json/)
-        const PH_JSON_BASE = '<?php echo WEB_ROOT; ?>assets/json/ph-json/';
-        let phRegions = null;
-        let phProvinces = null;
-        let phCities = null;
-        let phBarangays = null;
-        let phInitialized = false;
+        function escFarmHtml(str) {
+            const d = document.createElement('div');
+            d.textContent = str == null ? '' : String(str);
+            return d.innerHTML;
+        }
 
-        function initPhSelect2($el, placeholder) {
-            if (!window.jQuery || !$.fn || !$.fn.select2) return;
-            if ($el.hasClass('select2-hidden-accessible')) {
-                $el.select2('destroy');
+        function formatFarmResult(opt) {
+            if (!opt.id) return opt.text;
+            const el = opt.element;
+            const locShort = el ? (el.getAttribute('data-loc-short') || '') : '';
+            const lat = el ? parseFloat(el.getAttribute('data-lat') || '') : NaN;
+            const lng = el ? parseFloat(el.getAttribute('data-lng') || '') : NaN;
+            const hasCoords = !isNaN(lat) && !isNaN(lng);
+            const thumbHtml = hasCoords
+                ? '<div class="s2-farm-thumb"><img src="' + latLngToEsriTile(lat, lng, 14) + '" alt="" loading="lazy"><span class="s2-farm-pin"></span></div>'
+                : '<div class="s2-farm-thumb"><i class="ph-fill ph-map-pin"></i></div>';
+
+            return $(
+                '<div class="s2-farm-opt">' +
+                    thumbHtml +
+                    '<div class="s2-farm-info">' +
+                        '<div class="s2-farm-name">' + escFarmHtml(opt.text) + '</div>' +
+                        (locShort ? '<div class="s2-farm-loc">' + escFarmHtml(locShort) + '</div>' : '') +
+                    '</div>' +
+                '</div>'
+            );
+        }
+
+        function formatFarmSelection(opt) {
+            if (!opt.id) return opt.text;
+            const el = opt.element;
+            const lat = el ? parseFloat(el.getAttribute('data-lat') || '') : NaN;
+            const lng = el ? parseFloat(el.getAttribute('data-lng') || '') : NaN;
+            const hasCoords = !isNaN(lat) && !isNaN(lng);
+            const thumbHtml = hasCoords
+                ? '<span class="s2-farm-sel-thumb"><img src="' + latLngToEsriTile(lat, lng, 14) + '" alt=""><span class="s2-farm-sel-pin"></span></span>'
+                : '<span class="s2-farm-sel-thumb"><i class="ph-fill ph-map-pin"></i></span>';
+
+            return $('<span class="s2-farm-sel">' + thumbHtml + '<span class="text-truncate">' + escFarmHtml(opt.text) + '</span></span>');
+        }
+
+        function syncSelectedFarmMeta() {
+            const sel = document.getElementById('farmName');
+            if (!sel) return;
+            const opt = sel.options[sel.selectedIndex];
+            const locEl = document.getElementById('fieldLocation');
+            const latEl = document.getElementById('farmLat');
+            const lngEl = document.getElementById('farmLong');
+            if (opt && opt.value) {
+                if (locEl) locEl.value = opt.getAttribute('data-loc') || '';
+                if (latEl) latEl.value = opt.getAttribute('data-lat') || '';
+                if (lngEl) lngEl.value = opt.getAttribute('data-lng') || '';
+            } else {
+                if (locEl) locEl.value = '';
+                if (latEl) latEl.value = '';
+                if (lngEl) lngEl.value = '';
             }
-            $el.select2({
+        }
+
+        function initFarmNameSelect2() {
+            if (!window.jQuery || !$.fn || !$.fn.select2) return;
+            const $farm = $('#farmName');
+            if (!$farm.length) return;
+            if ($farm.hasClass('select2-hidden-accessible')) {
+                $farm.select2('destroy');
+            }
+            $farm.select2({
                 dropdownParent: $('#addFieldModal'),
-                placeholder: placeholder,
+                placeholder: 'Select farm',
                 allowClear: true,
                 minimumResultsForSearch: 0,
-                width: '100%'
+                width: '100%',
+                templateResult: formatFarmResult,
+                templateSelection: formatFarmSelection
             });
-        }
-
-        function geocodePhLocation(queryText, zoomLevel) {
-            if (!queryText) return;
-            fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(queryText + ', Philippines'))
-                .then(function (r) { return r.json(); })
-                .then(function (results) {
-                    if (Array.isArray(results) && results.length) {
-                        const lat = parseFloat(results[0].lat);
-                        const lng = parseFloat(results[0].lon);
-                        if (!isNaN(lat) && !isNaN(lng)) {
-                            setFieldPin(lat, lng, zoomLevel || 13);
-                        }
-                    }
-                })
-                .catch(function () {});
-        }
-
-        function loadPhAddressDropdowns() {
-            if (phInitialized) return;
-            phInitialized = true;
-
-            const $region   = $('#phRegion');
-            const $province = $('#phProvince');
-            const $city     = $('#phCity');
-            const $brgy     = $('#phBarangay');
-
-            initPhSelect2($region, 'Select region');
-            initPhSelect2($province, 'Select province');
-            initPhSelect2($city, 'Select city / municipality');
-            initPhSelect2($brgy, 'Select barangay');
-
-            fetch(PH_JSON_BASE + 'region.json')
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    phRegions = data;
-                    $region.empty().append('<option value=""></option>');
-                    data.forEach(function (item) {
-                        $region.append(new Option(item.region_name, item.region_code));
-                    });
-                    initPhSelect2($region, 'Select region');
-                });
-
-            function syncFieldLocationText() {
-                const parts = [
-                    $brgy.val() ? $brgy.find('option:selected').text() : '',
-                    $city.val() ? $city.find('option:selected').text() : '',
-                    $province.val() ? $province.find('option:selected').text() : '',
-                    $region.val() ? $region.find('option:selected').text() : ''
-                ].filter(Boolean);
-                if (parts.length) {
-                    document.getElementById('fieldLocation').value = parts.join(', ');
-                }
-            }
-
-            $region.on('change', function () {
-                const regCode = $(this).val();
-                const regName = $(this).find('option:selected').text();
-
-                $province.empty().append('<option value=""></option>').prop('disabled', !regCode);
-                $city.empty().append('<option value=""></option>').prop('disabled', true);
-                $brgy.empty().append('<option value=""></option>').prop('disabled', true);
-                initPhSelect2($province, 'Select province');
-                initPhSelect2($city, 'Select city / municipality');
-                initPhSelect2($brgy, 'Select barangay');
-
-                if (!regCode) return;
-                document.getElementById('fieldLocation').value = regName;
-
-                const populateProvinces = function (list) {
-                    const filtered = list.filter(function (p) { return String(p.region_code) === String(regCode); });
-                    filtered.forEach(function (p) {
-                        $province.append(new Option(p.province_name, p.province_code));
-                    });
-                    $province.prop('disabled', false);
-                    initPhSelect2($province, 'Select province');
-                    geocodePhLocation(regName, 8);
-                };
-
-                if (phProvinces) {
-                    populateProvinces(phProvinces);
-                } else {
-                    fetch(PH_JSON_BASE + 'province.json')
-                        .then(function (r) { return r.json(); })
-                        .then(function (data) {
-                            phProvinces = data;
-                            populateProvinces(data);
-                        });
-                }
-            });
-
-            $province.on('change', function () {
-                const provCode = $(this).val();
-                const provName = $(this).find('option:selected').text();
-
-                $city.empty().append('<option value=""></option>').prop('disabled', !provCode);
-                $brgy.empty().append('<option value=""></option>').prop('disabled', true);
-                initPhSelect2($city, 'Select city / municipality');
-                initPhSelect2($brgy, 'Select barangay');
-
-                if (!provCode) return;
-                syncFieldLocationText();
-
-                const populateCities = function (list) {
-                    const filtered = list.filter(function (c) { return String(c.province_code) === String(provCode); });
-                    filtered.forEach(function (c) {
-                        $city.append(new Option(c.city_name, c.city_code));
-                    });
-                    $city.prop('disabled', false);
-                    initPhSelect2($city, 'Select city / municipality');
-                    geocodePhLocation(provName, 10);
-                };
-
-                if (phCities) {
-                    populateCities(phCities);
-                } else {
-                    fetch(PH_JSON_BASE + 'city.json')
-                        .then(function (r) { return r.json(); })
-                        .then(function (data) {
-                            phCities = data;
-                            populateCities(data);
-                        });
-                }
-            });
-
-            $city.on('change', function () {
-                const cityCode = $(this).val();
-                const cityName = $(this).find('option:selected').text();
-                const provName = $province.find('option:selected').text();
-
-                $brgy.empty().append('<option value=""></option>').prop('disabled', !cityCode);
-                initPhSelect2($brgy, 'Select barangay');
-
-                if (!cityCode) return;
-                syncFieldLocationText();
-
-                const populateBrgys = function (list) {
-                    const filtered = list.filter(function (b) { return String(b.city_code) === String(cityCode); });
-                    filtered.forEach(function (b) {
-                        $brgy.append(new Option(b.brgy_name, b.brgy_code));
-                    });
-                    $brgy.prop('disabled', false);
-                    initPhSelect2($brgy, 'Select barangay');
-                    geocodePhLocation(cityName + ', ' + provName, 13);
-                };
-
-                if (phBarangays) {
-                    populateBrgys(phBarangays);
-                } else {
-                    fetch(PH_JSON_BASE + 'barangay.json')
-                        .then(function (r) { return r.json(); })
-                        .then(function (data) {
-                            phBarangays = data;
-                            populateBrgys(data);
-                        });
-                }
-            });
-
-            $brgy.on('change', function () {
-                const brgyCode = $(this).val();
-                if (!brgyCode) return;
-                syncFieldLocationText();
-                const brgyName = $(this).find('option:selected').text();
-                const cityName = $city.find('option:selected').text();
-                const provName = $province.find('option:selected').text();
-                geocodePhLocation(brgyName + ', ' + cityName + ', ' + provName, 15);
-            });
-        }
-
-        function updateCoords(lat, lng) {
-            const latFixed = Number(lat).toFixed(6);
-            const lngFixed = Number(lng).toFixed(6);
-            latInput.value = latFixed;
-            lngInput.value = lngFixed;
-            coordsBadge.textContent = latFixed + ', ' + lngFixed;
-            coordsBadge.classList.remove('d-none');
-        }
-
-        function setMapLayer(type) {
-            if (!fieldMap) return;
-            if (type === 'satellite') {
-                if (fieldMap.hasLayer(streetLayer)) fieldMap.removeLayer(streetLayer);
-                if (!fieldMap.hasLayer(satelliteLayer)) satelliteLayer.addTo(fieldMap);
-                btnSatelliteView.classList.add('active');
-                btnStreetView.classList.remove('active');
-            } else {
-                if (fieldMap.hasLayer(satelliteLayer)) fieldMap.removeLayer(satelliteLayer);
-                if (!fieldMap.hasLayer(streetLayer)) streetLayer.addTo(fieldMap);
-                btnStreetView.classList.add('active');
-                btnSatelliteView.classList.remove('active');
-            }
-        }
-
-        btnStreetView.addEventListener('click', function () {
-            setMapLayer('street');
-        });
-
-        btnSatelliteView.addEventListener('click', function () {
-            setMapLayer('satellite');
-        });
-
-        function initFieldMap() {
-            if (!window.L) return;
-
-            if (!fieldMap) {
-                const defaultLat = parseFloat(latInput.value) || 10.6765;
-                const defaultLng = parseFloat(lngInput.value) || 122.9509;
-
-                fieldMap = L.map('fieldLocationMap').setView([defaultLat, defaultLng], 11);
-
-                streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '&copy; OpenStreetMap contributors'
-                });
-
-                satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                    maxZoom: 19,
-                    attribution: '&copy; Esri World Imagery'
-                });
-
-                streetLayer.addTo(fieldMap);
-
-                fieldMap.on('click', function (e) {
-                    const { lat, lng } = e.latlng;
-                    if (!fieldMarker) {
-                        fieldMarker = L.marker([lat, lng], { draggable: true }).addTo(fieldMap);
-                        fieldMarker.on('dragend', function (ev) {
-                            const pos = ev.target.getLatLng();
-                            updateCoords(pos.lat, pos.lng);
-                        });
-                    } else {
-                        fieldMarker.setLatLng([lat, lng]);
-                    }
-                    updateCoords(lat, lng);
-                });
-
-                // Automatically pin user's current location on first open
-                if (!latInput.value && !lngInput.value && navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(
-                        function (pos) {
-                            if (!fieldMarker) {
-                                setFieldPin(pos.coords.latitude, pos.coords.longitude, 15);
-                            }
-                        },
-                        function () {},
-                        { enableHighAccuracy: true, timeout: 10000 }
-                    );
-                }
-            }
-
-            setTimeout(function () {
-                fieldMap.invalidateSize();
-            }, 150);
+            $farm.off('change.farmMeta').on('change.farmMeta', syncSelectedFarmMeta);
         }
 
         function showStep(step) {
@@ -1098,11 +1014,6 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             prevBtn.classList.toggle('d-none', currentStep === 1);
             nextBtn.classList.toggle('d-none', currentStep === totalSteps);
             saveBtn.classList.toggle('d-none', currentStep !== totalSteps);
-
-            if (currentStep === 3) {
-                initFieldMap();
-                loadPhAddressDropdowns();
-            }
         }
 
         prevBtn.addEventListener('click', function () {
@@ -1119,9 +1030,11 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             });
         });
 
-        modalEl.addEventListener('shown.bs.modal', function () {
+        function initAllFieldModalSelect2() {
+            try { initFarmNameSelect2(); } catch (e) { console.error('initFarmNameSelect2:', e); }
+
             if (typeof window.initEmployeeSelect2 === 'function') {
-                window.initEmployeeSelect2('#farmManager', {
+                window.initEmployeeSelect2('#fieldManager', {
                     dropdownParent: $('#addFieldModal'),
                     placeholder: 'Assign manager'
                 });
@@ -1160,7 +1073,11 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
                     });
                 });
             }
-        });
+        }
+
+        document.addEventListener('DOMContentLoaded', initAllFieldModalSelect2);
+        modalEl.addEventListener('show.bs.modal', initAllFieldModalSelect2);
+        modalEl.addEventListener('shown.bs.modal', initAllFieldModalSelect2);
 
         modalEl.addEventListener('hidden.bs.modal', function () {
             showStep(1);
@@ -1172,9 +1089,11 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             selectedFiles = [];
             syncFileInput();
             renderPreviews();
-            coordsBadge.classList.add('d-none');
+            document.getElementById('fieldLocation').value = '';
+            document.getElementById('farmLat').value = '';
+            document.getElementById('farmLong').value = '';
             if (window.jQuery && $.fn && $.fn.select2) {
-                $('#fieldStatus, #fieldVariety, #cropTypeId, #cropStage, #ratoonType, #farmManager, #soilType, #irrigationStatus').val('').trigger('change');
+                $('#farmName, #fieldStatus, #fieldVariety, #cropTypeId, #cropStage, #ratoonType, #fieldManager, #soilType, #irrigationStatus').val('').trigger('change');
             }
             if (typeof window.setCropYearValue === 'function') window.setCropYearValue('#cropYear', '');
             if (typeof window.setDatePickerValue === 'function') {
@@ -1184,17 +1103,31 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             if (typeof window.resetSelect2Others === 'function') window.resetSelect2Others(modalEl);
         });
 
-        // Open modal in Edit mode pre-filled with saved tblFarm + tblFarmDetails data
+        // Open modal in Edit mode pre-filled with saved tblField + tblFieldDetails data
         window.openEditFieldModal = function (field) {
             if (!field) return;
             const form = document.getElementById('addFieldForm');
             form.reset();
 
-            document.getElementById('editFarmId').value = field.farmId || '';
+            document.getElementById('editFarmId').value = field.fieldId || '';
             document.getElementById('addFieldModalTitleText').textContent = 'Edit Field';
             saveBtn.textContent = 'Update Field';
 
-            document.getElementById('farmName').value      = field.farmName || '';
+            const farmSel = document.getElementById('farmName');
+            const editFarmName = field.farmName || '';
+            if (farmSel) {
+                if (editFarmName && !Array.from(farmSel.options).some(function (o) { return o.value === editFarmName; })) {
+                    const opt = document.createElement('option');
+                    opt.value = editFarmName;
+                    opt.textContent = editFarmName;
+                    opt.setAttribute('data-loc', field.fieldLocation || '');
+                    opt.setAttribute('data-loc-short', field.fieldLocation || '');
+                    opt.setAttribute('data-lat', field.farmLat != null ? field.farmLat : '');
+                    opt.setAttribute('data-lng', field.farmLong != null ? field.farmLong : '');
+                    farmSel.appendChild(opt);
+                }
+                farmSel.value = editFarmName;
+            }
             document.getElementById('fieldNum').value      = field.fieldNum || '';
             document.getElementById('fieldLocation').value = field.fieldLocation || '';
             document.getElementById('fieldArea').value     = field.fieldArea !== null && field.fieldArea !== undefined ? field.fieldArea : '';
@@ -1220,19 +1153,29 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
             document.getElementById('farmLong').value           = field.farmLong !== null && field.farmLong !== undefined ? field.farmLong : '';
             document.getElementById('remarksObservation').value = field.remarksObservation || '';
 
-            if (field.farmLat && field.farmLong) {
-                coordsBadge.textContent = Number(field.farmLat).toFixed(6) + ', ' + Number(field.farmLong).toFixed(6);
-                coordsBadge.classList.remove('d-none');
+            if (typeof window.resetSelect2Others === 'function') window.resetSelect2Others(modalEl);
+
+            function setSelectVal(id, val) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const v = val == null ? '' : String(val);
+                if (v && !Array.from(el.options).some(function (o) { return o.value === v; })) {
+                    const opt = document.createElement('option');
+                    opt.value = v;
+                    opt.textContent = v;
+                    el.appendChild(opt);
+                }
+                el.value = v;
             }
 
-            document.getElementById('fieldStatus').value      = field.fieldStatus || 'Active';
-            document.getElementById('fieldVariety').value     = field.fieldVariety || '';
-            document.getElementById('cropTypeId').value       = field.cropTypeId || '';
-            document.getElementById('cropStage').value        = stObj.stage || '';
-            document.getElementById('ratoonType').value       = stObj.ratoon || '';
-            document.getElementById('farmManager').value      = field.farmManager || '';
-            document.getElementById('soilType').value         = field.soilType || '';
-            document.getElementById('irrigationStatus').value = field.IrrigationStatus || 'None';
+            setSelectVal('fieldStatus', field.fieldStatus || 'Active');
+            setSelectVal('fieldManager', field.fieldManager || '');
+            setSelectVal('fieldVariety', field.fieldVariety || '');
+            setSelectVal('cropTypeId', field.cropTypeId || '');
+            setSelectVal('cropStage', stObj.stage || '');
+            setSelectVal('ratoonType', stObj.ratoon || '');
+            setSelectVal('soilType', field.soilType || '');
+            setSelectVal('irrigationStatus', field.IrrigationStatus || 'None');
 
             // Load existing saved attachments into Step 4 Dropzone
             existingFiles = [];

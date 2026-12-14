@@ -19,7 +19,7 @@ $clientId = isset($userRow['clientId']) && $userRow['clientId'] !== null ? (int)
 try {
     $stmt = $conn->prepare("
         SELECT
-            f.farmId,
+            f.fieldId,
             f.farmName,
             f.fieldNum,
             f.fieldLocation,
@@ -33,18 +33,18 @@ try {
             f.newPlant,
             f.fieldStatus,
             f.mapVertex,
-            d.farmManager,
+            d.fieldManager,
             d.soilType,
             d.IrrigationStatus,
             d.farmLat,
             d.farmLong,
             d.farmAttachments,
             d.remarksObservation
-        FROM tblFarm f
-        LEFT JOIN tblFarmDetails d ON d.farmId = f.farmId
+        FROM tblField f
+        LEFT JOIN tblFieldDetails d ON d.fieldId = f.fieldId
         LEFT JOIN tblCropType ct ON ct.cropTypeId = f.cropTypeId
         WHERE f.clientId = :clientId AND f.isDeleted = 0
-        ORDER BY f.farmId DESC
+        ORDER BY f.fieldId DESC
     ");
     $stmt->execute([':clientId' => $clientId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);

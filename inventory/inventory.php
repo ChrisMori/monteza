@@ -19,10 +19,10 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
         $invLocations = $stmtLoc->fetchAll(PDO::FETCH_COLUMN);
 
         $stmtFarms = $conn->prepare("
-            SELECT farmId, farmName, fieldNum
+            SELECT farmId, farmName, farmLocation
             FROM tblFarm
             WHERE clientId = :clientId AND isDeleted = 0
-            ORDER BY farmName ASC, fieldNum ASC
+            ORDER BY farmName ASC
         ");
         $stmtFarms->execute([':clientId' => $invClientId]);
         $invFarms = $stmtFarms->fetchAll(PDO::FETCH_ASSOC);
@@ -765,7 +765,7 @@ if (isset($conn) && isset($_SESSION['user_id'])) {
 
                 const locDisplay = r.locationType === 'bodega'
                     ? (r.bodegaName || '—')
-                    : (r.farmName ? (r.farmName + (r.fieldNum ? ' (' + r.fieldNum + ')' : '')) : '—');
+                    : (r.farmName || '—');
 
                 let condQty = '—';
                 if (r.category === 'Tractors & Fleet') {

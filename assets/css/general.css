@@ -833,3 +833,34 @@ select.form-select,
     font-weight: 600;
     margin-bottom: 4px;
 }
+
+/* Universal Modal Fixed Header & Footer with Scrollable Body (Works even when <form> wraps body & footer) */
+.modal-dialog {
+    max-height: calc(100vh - 2rem);
+}
+
+.modal-content {
+    max-height: calc(100vh - 2rem);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-content > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.modal-header,
+.modal-footer {
+    flex-shrink: 0;
+}
+
+.modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}

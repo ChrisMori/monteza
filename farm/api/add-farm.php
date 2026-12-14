@@ -22,7 +22,7 @@ $stmtUser->execute([':userId' => $userId]);
 $userRow  = $stmtUser->fetch(PDO::FETCH_ASSOC);
 $clientId = isset($userRow['clientId']) && $userRow['clientId'] !== null ? (int) $userRow['clientId'] : 0;
 
-// Step 1: tblFarm fields
+// Step 1: tblField fields
 $farmName      = trim($_POST['farmName'] ?? '');
 $fieldNum      = trim($_POST['fieldNum'] ?? '');
 $fieldLocation = trim($_POST['fieldLocation'] ?? '') ?: null;
@@ -58,9 +58,20 @@ if ($customVar !== '') {
         }
     } catch (PDOException $e) {}
 }
-$cropStageRaw  = trim($_POST['customCropStage'] ?? '') !== '' ? trim($_POST['customCropStage']) : trim($_POST['cropStage'] ?? '');
+$customStage   = trim($_POST['customCropStage'] ?? '');
+$cropStageRaw  = $customStage !== '' ? $customStage : trim($_POST['cropStage'] ?? '');
 if ($cropStageRaw === '__other__') {
     $cropStageRaw = '';
+}
+if ($customStage !== '') {
+    try {
+        $stmtChkSt = $conn->prepare("SELECT cropStageId FROM tblCropStage WHERE cropStageName = :name AND (isDefault = 1 OR clientId = :cid) AND isDeleted = 0 LIMIT 1");
+        $stmtChkSt->execute([':name' => $customStage, ':cid' => $clientId]);
+        if (!$stmtChkSt->fetch(PDO::FETCH_ASSOC)) {
+            $stmtInsSt = $conn->prepare("INSERT INTO tblCropStage (clientId, cropStageName, isDefault, addedBy) VALUES (:cid, :name, 0, :uid)");
+            $stmtInsSt->execute([':cid' => $clientId, ':name' => $customStage, ':uid' => $userId]);
+        }
+    } catch (PDOException $e) {}
 }
 $ratoonRaw     = trim($_POST['customRatoon'] ?? '') !== '' ? trim($_POST['customRatoon']) : trim($_POST['ratoonType'] ?? '');
 if ($ratoonRaw === '__other__') {
@@ -79,8 +90,8 @@ $cropStageJson = json_encode([
     'cropYear' => $cropYearRaw !== '' ? $cropYearRaw : null
 ]);
 
-// Step 2 & 3 & 4: tblFarmDetails fields
-$farmManager        = trim($_POST['farmManager'] ?? '') ?: null;
+// Step 2 & 3 & 4: tblFieldDetails fields
+$fieldManager       = trim($_POST['fieldManager'] ?? $_POST['farmManager'] ?? '') ?: null;
 $soilType           = trim($_POST['soilType'] ?? '') ?: null;
 $customSoil         = trim($_POST['customSoilType'] ?? '');
 if ($customSoil !== '') {
@@ -162,7 +173,7 @@ try {
     $conn->beginTransaction();
 
     $stmtFarm = $conn->prepare("
-        INSERT INTO tblFarm
+        INSERT INTO tblField
             (clientId, farmName, fieldNum, fieldLocation, fieldArea, cropTypeId, fieldVariety, cropStage, datePlanted, estimatedHarvestDate, newPlant, fieldStatus)
         VALUES
             (:clientId, :farmName, :fieldNum, :fieldLocation, :fieldArea, :cropTypeId, :fieldVariety, :cropStage, :datePlanted, :estimatedHarvestDate, :newPlant, :fieldStatus)
@@ -183,18 +194,18 @@ try {
         ':fieldStatus'          => $fieldStatus
     ]);
 
-    $farmId = $conn->lastInsertId();
+    $fieldId = $conn->lastInsertId();
 
     $stmtDetails = $conn->prepare("
-        INSERT INTO tblFarmDetails
-            (farmId, farmManager, soilType, IrrigationStatus, farmLong, farmLat, farmAttachments, remarksObservation)
+        INSERT INTO tblFieldDetails
+            (fieldId, fieldManager, soilType, IrrigationStatus, farmLong, farmLat, farmAttachments, remarksObservation)
         VALUES
-            (:farmId, :farmManager, :soilType, :IrrigationStatus, :farmLong, :farmLat, :farmAttachments, :remarksObservation)
+            (:fieldId, :fieldManager, :soilType, :IrrigationStatus, :farmLong, :farmLat, :farmAttachments, :remarksObservation)
     ");
 
     $stmtDetails->execute([
-        ':farmId'             => $farmId,
-        ':farmManager'        => $farmManager,
+        ':fieldId'             => $fieldId,
+        ':fieldManager'       => $fieldManager,
         ':soilType'           => $soilType,
         ':IrrigationStatus'   => $irrigationStatus,
         ':farmLong'           => $farmLong,
@@ -208,7 +219,7 @@ try {
     echo json_encode([
         'status'  => 'success',
         'message' => 'Field has been added successfully.',
-        'farmId'  => $farmId
+        'fieldId'  => $fieldId
     ]);
 } catch (PDOException $e) {
     if ($conn->inTransaction()) {
