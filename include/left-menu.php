@@ -402,6 +402,16 @@ if ($initials === '') {
             <i class="ph ph-clipboard-text"></i>
             <span>Field Activity</span>
         </a>
+
+        <a href="<?php echo WEB_ROOT; ?>production/" class="sidebar-link <?php echo ($activePage === 'Production') ? 'active' : ''; ?>">
+            <i class="ph ph-factory"></i>
+            <span>Production</span>
+        </a>
+
+        <a href="<?php echo WEB_ROOT; ?>deliveries/" class="sidebar-link <?php echo ($activePage === 'Deliveries') ? 'active' : ''; ?>">
+            <i class="ph ph-truck"></i>
+            <span>Deliveries</span>
+        </a>
     </nav>
 
     <!-- Bottom Footer Actions -->
